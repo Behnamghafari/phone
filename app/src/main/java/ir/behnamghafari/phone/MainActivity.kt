@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     var phoneData by mutableStateOf(PhoneData())
     private var favoriteIds: Set<Long> = emptySet()
         private set
+    private var contactCategories: Map<Long, Set<String>> = emptyMap()
     private val permissionsLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshPhoneData() }
     private var pendingWriteAction: (() -> Unit)? = null
     private val writeContactsLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -138,12 +139,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun saveContact(contactId: Long?, name: String, numbers: List<String>, photoUri: String?) {
+    private fun saveContact(contactId: Long?, name: String, numbers: List<String>, photoUri: String?, emails: List<String>, company: String, jobTitle: String, address: String, note: String, categories: List<String>) {
         withWriteContacts {
             runCatching {
                 val photo = photoUri?.let { uri -> contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() } }
                     ?.let(::compressContactPhoto)
-                ContactWriter.save(contentResolver, contactId, name, numbers, photo)
+                ContactWriter.save(contentResolver, contactId, name, numbers, photo, emails, company, jobTitle, address, note)
+                refreshPhoneData()
+                val savedId = contactId ?: phoneData.contacts.firstOrNull { it.name == name && it.numbers.any { n -> numbers.any { candidate -> PhoneNumberMatcher.normalize(candidate) == PhoneNumberMatcher.normalize(n) } } }?.id
+                if (savedId != null) {
+                    getSharedPreferences("phone_local", Context.MODE_PRIVATE).edit()
+                        .putStringSet("contact_categories_$savedId", categories.toSet()).apply()
+                }
                 refreshPhoneData()
                 Toast.makeText(this, "مخاطب ذخیره شد", Toast.LENGTH_SHORT).show()
             }.onFailure { Toast.makeText(this, "ذخیره مخاطب انجام نشد", Toast.LENGTH_LONG).show() }
@@ -203,10 +210,15 @@ class MainActivity : ComponentActivity() {
         favoriteIds = getSharedPreferences("phone_local", Context.MODE_PRIVATE)
             .getStringSet("favorite_contact_ids", emptySet()).orEmpty()
             .mapNotNull { it.toLongOrNull() }.toSet()
+        contactCategories = getSharedPreferences("phone_local", Context.MODE_PRIVATE).all
+            .filterKeys { it.startsWith("contact_categories_") }
+            .mapNotNull { (key, value) -> key.removePrefix("contact_categories_").toLongOrNull()?.let { id ->
+                id to (value as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
+            } }.toMap()
         val contactsAllowed = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
         val callsAllowed = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
         phoneData = PhoneData(
-            contacts = if (contactsAllowed) PhoneDataReader.readContacts(contentResolver, favoriteIds) else emptyList(),
+            contacts = if (contactsAllowed) PhoneDataReader.readContacts(contentResolver, favoriteIds, contactCategories) else emptyList(),
             calls = if (callsAllowed) PhoneDataReader.readCalls(contentResolver) else emptyList(),
             canReadContacts = contactsAllowed, canReadCalls = callsAllowed
         )
@@ -442,8 +454,8 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
         ContactEditorDialog(
             contact = editorContact,
             onDismiss = { editorOpen = false },
-            onSave = { name, numbers, photoUri ->
-                onSaveContact(editorContact?.id, name, numbers, photoUri)
+            onSave = { name, numbers, photoUri, emails, company, jobTitle, address, note, categories ->
+                onSaveContact(editorContact?.id, name, numbers, photoUri, emails, company, jobTitle, address, note, categories)
                 editorOpen = false
                 selectedContact = null
             }
