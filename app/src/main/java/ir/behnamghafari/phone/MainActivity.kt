@@ -823,7 +823,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         else -> { tab = PhoneTab.CONTACTS; contactSearchVisible = true }
                     }
                 }) {
-                    Icon(if (selectedCall != null || selectedContact != null) Icons.Default.ArrowBack else Icons.Default.Search, uiText("جست‌وجو"), Modifier.padding(11.dp), tint = Color(0xFFB7BEC8))
+                    Icon(if (selectedCall != null || selectedContact != null) Icons.Default.ArrowBack else Icons.Default.Search, uiText(if (tab == PhoneTab.CONTACTS) "پاک کردن جست‌وجو" else "جست‌وجو"), Modifier.padding(11.dp), tint = Color(0xFFB7BEC8))
                 }
                 Spacer(Modifier.width(7.dp))
                 Box {
