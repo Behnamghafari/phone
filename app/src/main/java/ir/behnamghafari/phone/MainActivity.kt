@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Contacts
@@ -205,7 +204,7 @@ private fun PhoneHome(onDial: (String) -> Unit) {
                         }
                     }
                     Text(
-                        "برای حذف شماره، روی متن شماره لمس طولانی کنید",
+                        "شماره را بررسی کنید و برای تماس دکمه سبز را بزنید",
                         modifier = Modifier.padding(top = 14.dp),
                         color = Color(0xFF92929A),
                         fontSize = 12.sp
