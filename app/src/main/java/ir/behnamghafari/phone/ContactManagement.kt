@@ -47,12 +47,12 @@ object ContactWriter {
         resolver: ContentResolver, contactId: Long?, name: String, numbers: List<String>, photoBytes: ByteArray?,
         emails: List<String>, company: String, jobTitle: String, address: String, note: String
     ) {
-        require(name.isNotBlank()) { "نام مخاطب خالی است" }
+        require(name.isNotBlank()) { uiText("نام مخاطب خالی است") }
         val cleanNumbers = numbers.map(String::trim).filter(String::isNotBlank)
             .distinctBy(PhoneNumberMatcher::normalize)
-        require(cleanNumbers.isNotEmpty()) { "حداقل یک شماره لازم است" }
+        require(cleanNumbers.isNotEmpty()) { uiText("حداقل یک شماره لازم است") }
         val rawId = contactId?.let { findRawContactId(resolver, it) }
-        if (contactId != null && rawId == null) error("این مخاطب قابل ویرایش نیست؛ احتمالاً متعلق به یک حساب فقط‌خواندنی است.")
+        if (contactId != null && rawId == null) error(uiText("این مخاطب قابل ویرایش نیست؛ احتمالاً متعلق به یک حساب فقط‌خواندنی است."))
 
         val operations = ArrayList<ContentProviderOperation>()
         if (rawId == null) {
@@ -177,8 +177,8 @@ object ContactWriter {
 
     fun merge(resolver: ContentResolver, firstContactId: Long, secondContactId: Long) {
         require(firstContactId != secondContactId)
-        val firstRaw = findRawContactId(resolver, firstContactId) ?: error("مخاطب اول قابل ادغام نیست")
-        val secondRaw = findRawContactId(resolver, secondContactId) ?: error("مخاطب دوم قابل ادغام نیست")
+        val firstRaw = findRawContactId(resolver, firstContactId) ?: error(uiText("مخاطب اول قابل ادغام نیست"))
+        val secondRaw = findRawContactId(resolver, secondContactId) ?: error(uiText("مخاطب دوم قابل ادغام نیست"))
         val operation = ContentProviderOperation.newInsert(ContactsContract.AggregationExceptions.CONTENT_URI)
             .withValue(ContactsContract.AggregationExceptions.TYPE, ContactsContract.AggregationExceptions.TYPE_KEEP_TOGETHER)
             .withValue(ContactsContract.AggregationExceptions.RAW_CONTACT_ID1, firstRaw)
@@ -217,42 +217,42 @@ fun ContactEditorDialog(contact: PhoneContact?, onDismiss: () -> Unit, onSave: (
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (contact == null) "مخاطب جدید" else "ویرایش مخاطب") },
+        title = { Text(if (contact == null) uiText("مخاطب جدید") else uiText("ویرایش مخاطب")) },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState())) {
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("نام مخاطب") })
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(uiText("نام مخاطب")) })
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(phones, { phones = it }, Modifier.fillMaxWidth().heightIn(min = 105.dp),
-                    label = { Text("شماره‌ها") }, placeholder = { Text("هر شماره در یک خط") }, minLines = 3)
+                    label = { Text(uiText("شماره‌ها")) }, placeholder = { Text(uiText("هر شماره در یک خط")) }, minLines = 3)
                 Spacer(Modifier.height(8.dp))
                 Spacer(Modifier.height(14.dp))
-                Text("اطلاعات تکمیلی", style = MaterialTheme.typography.titleSmall)
+                Text(uiText("اطلاعات تکمیلی"), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(6.dp))
-                OutlinedTextField(emails, { emails = it }, Modifier.fillMaxWidth(), label = { Text("ایمیل‌ها") }, placeholder = { Text("هر ایمیل در یک خط") }, minLines = 2)
+                OutlinedTextField(emails, { emails = it }, Modifier.fillMaxWidth(), label = { Text(uiText("ایمیل‌ها")) }, placeholder = { Text(uiText("هر ایمیل در یک خط")) }, minLines = 2)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(company, { company = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("شرکت") })
+                OutlinedTextField(company, { company = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(uiText("شرکت")) })
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(jobTitle, { jobTitle = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("عنوان شغلی") })
+                OutlinedTextField(jobTitle, { jobTitle = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(uiText("عنوان شغلی")) })
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("آدرس") }, minLines = 2)
+                OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text(uiText("آدرس")) }, minLines = 2)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("یادداشت شخصی") }, minLines = 3)
+                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text(uiText("یادداشت شخصی")) }, minLines = 3)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(categories, { categories = it }, Modifier.fillMaxWidth(), label = { Text("دسته‌بندی‌ها") }, placeholder = { Text("مثلاً خانواده، دوستان، همکاران") })
+                OutlinedTextField(categories, { categories = it }, Modifier.fillMaxWidth(), label = { Text(uiText("دسته‌بندی‌ها")) }, placeholder = { Text(uiText("مثلاً خانواده، دوستان، همکاران")) })
                 Spacer(Modifier.height(4.dp))
-                Text("چند برچسب را با ویرگول جدا کن.", style = MaterialTheme.typography.bodySmall)
+                Text(uiText("چند برچسب را با ویرگول جدا کن."), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { imagePicker.launch("image/*") }) {
-                    Text(if (photoUri == null) "انتخاب عکس از گالری" else "تغییر عکس انتخاب‌شده")
+                    Text(if (photoUri == null) uiText("انتخاب عکس از گالری") else uiText("تغییر عکس انتخاب‌شده"))
                 }
-                if (photoUri != null) Text("عکس برای ذخیره انتخاب شده است.", style = MaterialTheme.typography.bodySmall)
+                if (photoUri != null) Text(uiText("عکس برای ذخیره انتخاب شده است."), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
             TextButton(enabled = name.isNotBlank() && parsedNumbers.isNotEmpty(),
-                onClick = { onSave(name.trim(), parsedNumbers, photoUri, emails.split('\n').map(String::trim).filter(String::isNotBlank), company, jobTitle, address, note, categories.split(',', '،').map(String::trim).filter(String::isNotBlank).distinct()) }) { Text("ذخیره") }
+                onClick = { onSave(name.trim(), parsedNumbers, photoUri, emails.split('\n').map(String::trim).filter(String::isNotBlank), company, jobTitle, address, note, categories.split(',', '،').map(String::trim).filter(String::isNotBlank).distinct()) }) { Text(uiText("ذخیره")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(uiText("انصراف")) } }
     )
 }
 
@@ -260,24 +260,24 @@ fun ContactEditorDialog(contact: PhoneContact?, onDismiss: () -> Unit, onSave: (
 fun DuplicateContactsDialog(pairs: List<DuplicateContactPair>, onDismiss: () -> Unit, onMerge: (Long, Long) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("مخاطبین تکراری") },
+        title = { Text(uiText("مخاطبین تکراری")) },
         text = {
-            if (pairs.isEmpty()) Text("مخاطب تکراری با شماره یکسان پیدا نشد.")
+            if (pairs.isEmpty()) Text(uiText("مخاطب تکراری با شماره یکسان پیدا نشد."))
             else Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                Text("موارد زیر شماره مشترک دارند. فقط با تأیید تو ادغام می‌شوند.", style = MaterialTheme.typography.bodySmall)
+                Text(uiText("موارد زیر شماره مشترک دارند. فقط با تأیید تو ادغام می‌شوند."), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
                 pairs.forEach { pair ->
                     Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
                         Column(Modifier.fillMaxWidth().padding(10.dp)) {
                             Text(pair.first.name + "  +  " + pair.second.name, style = MaterialTheme.typography.titleSmall)
                             Text(pair.sharedNumber, style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { onMerge(pair.first.id, pair.second.id) }) { Text("ادغام این دو مخاطب") }
+                            TextButton(onClick = { onMerge(pair.first.id, pair.second.id) }) { Text(uiText("ادغام این دو مخاطب")) }
                         }
                     }
                     Spacer(Modifier.height(7.dp))
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(uiText("بستن")) } }
     )
 }
