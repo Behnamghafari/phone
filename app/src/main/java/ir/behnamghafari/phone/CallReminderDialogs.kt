@@ -22,14 +22,14 @@ import java.util.Locale
 @Composable
 fun CallReminderDialog(number: String, displayName: String, onDismiss: () -> Unit, onSchedule: (Long) -> Unit) {
     val context = LocalContext.current
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("یادآوری تماس") }, text = {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(uiText("یادآوری تماس")) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("برای تماس با $displayName یادآوری تنظیم کن.", fontSize = 13.sp, color = Color(0xFF777780))
-            OutlinedButton(onClick = { onSchedule(System.currentTimeMillis() + 3600000L) }, modifier = Modifier.fillMaxWidth()) { Text("یک ساعت دیگر") }
+            Text(uiText("برای تماس با $displayName یادآوری تنظیم کن."), fontSize = 13.sp, color = Color(0xFF777780))
+            OutlinedButton(onClick = { onSchedule(System.currentTimeMillis() + 3600000L) }, modifier = Modifier.fillMaxWidth()) { Text(uiText("یک ساعت دیگر")) }
             OutlinedButton(onClick = {
                 val c = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }
                 onSchedule(c.timeInMillis)
-            }, modifier = Modifier.fillMaxWidth()) { Text("فردا ساعت ۹ صبح") }
+            }, modifier = Modifier.fillMaxWidth()) { Text(uiText("فردا ساعت ۹ صبح")) }
             OutlinedButton(onClick = {
                 val now = Calendar.getInstance()
                 DatePickerDialog(context, { _, year, month, day ->
@@ -37,18 +37,18 @@ fun CallReminderDialog(number: String, displayName: String, onDismiss: () -> Uni
                     TimePickerDialog(context, { _, hour, minute ->
                         chosen.set(Calendar.HOUR_OF_DAY, hour); chosen.set(Calendar.MINUTE, minute); chosen.set(Calendar.SECOND, 0)
                         if (chosen.timeInMillis > System.currentTimeMillis()) onSchedule(chosen.timeInMillis)
-                        else android.widget.Toast.makeText(context, "زمان باید در آینده باشد", android.widget.Toast.LENGTH_SHORT).show()
+                        else android.widget.Toast.makeText(context, uiText("زمان باید در آینده باشد"), android.widget.Toast.LENGTH_SHORT).show()
                     }, now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), true).show()
                 }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).apply { datePicker.minDate = System.currentTimeMillis() }.show()
-            }, modifier = Modifier.fillMaxWidth()) { Text("انتخاب تاریخ و ساعت") }
+            }, modifier = Modifier.fillMaxWidth()) { Text(uiText("انتخاب تاریخ و ساعت")) }
         }
-    }, confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } })
+    }, confirmButton = { TextButton(onClick = onDismiss) { Text(uiText("بستن")) } })
 }
 
 @Composable
 fun CallReminderListDialog(reminders: List<CallReminder>, onDismiss: () -> Unit, onCancel: (Long) -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("یادآوری‌های تماس") }, text = {
-        if (reminders.isEmpty()) Text("یادآوری فعالی نداری.", color = Color(0xFF85858E))
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(uiText("یادآوری‌های تماس")) }, text = {
+        if (reminders.isEmpty()) Text(uiText("یادآوری فعالی نداری."), color = Color(0xFF85858E))
         else Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             reminders.sortedBy { it.triggerAt }.forEach { reminder ->
                 Surface(color = Color(0xFFF5F7F6), shape = RoundedCornerShape(14.dp)) {
@@ -57,10 +57,10 @@ fun CallReminderListDialog(reminders: List<CallReminder>, onDismiss: () -> Unit,
                             Text(reminder.displayName.ifBlank { reminder.number }, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             Text(SimpleDateFormat("yyyy/MM/dd  HH:mm", Locale("fa")).format(Date(reminder.triggerAt)), color = Color(0xFF85858E), fontSize = 11.sp)
                         }
-                        TextButton(onClick = { onCancel(reminder.id) }) { Text("لغو", color = Color(0xFFD34B4B), fontSize = 12.sp) }
+                        TextButton(onClick = { onCancel(reminder.id) }) { Text(uiText("لغو"), color = Color(0xFFD34B4B), fontSize = 12.sp) }
                     }
                 }
             }
         }
-    }, confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } })
+    }, confirmButton = { TextButton(onClick = onDismiss) { Text(uiText("بستن")) } })
 }
