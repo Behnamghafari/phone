@@ -152,7 +152,7 @@ fun CallStatisticsPanel(
             androidx.compose.material3.Text(
                 uiText("${stats.answered} پاسخ‌داده‌شده"),
                 fontSize = 10.sp,
-                color = Color(0xFF777780)
+                color = Color(0xFFB7BEC8)
             )
             androidx.compose.material3.TextButton(onClick = { detailsExpanded = !detailsExpanded }) {
                 androidx.compose.material3.Text(if (detailsExpanded) uiText("جزئیات کمتر") else uiText("جزئیات بیشتر"), fontSize = 10.sp)
@@ -175,7 +175,7 @@ fun CallStatisticsPanel(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(7.dp)
         ) {
-            StatTile(uiText("کل تماس‌ها"), stats.total.toString(), Color(0xFF176B50), Modifier.weight(1f), onShowAll)
+            StatTile(uiText("کل تماس‌ها"), stats.total.toString(), Color(0xFF75C995), Modifier.weight(1f), onShowAll)
             StatTile(uiText("ورودی"), stats.incoming.toString(), Color(0xFF2878C8), Modifier.weight(1f), onShowIncoming)
             StatTile(uiText("خروجی"), stats.outgoing.toString(), Color(0xFF7B61B5), Modifier.weight(1f), onShowOutgoing)
             StatTile(uiText("ازدست‌رفته"), stats.missed.toString(), Color(0xFFD04B4B), Modifier.weight(1f), onShowMissed)
@@ -187,45 +187,45 @@ fun CallStatisticsPanel(
         ) {
             androidx.compose.material3.Surface(
                 modifier = Modifier.weight(1f),
-                color = Color.White,
+                color = Color(0xFF262C33),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp)
             ) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(10.dp)) {
-                    androidx.compose.material3.Text(uiText("مدت مکالمه"), fontSize = 10.sp, color = Color(0xFF85858E))
+                    androidx.compose.material3.Text(uiText("مدت مکالمه"), fontSize = 10.sp, color = Color(0xFF9CA5B1))
                     androidx.compose.material3.Text(formatCallDuration(stats.durationSeconds), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 }
             }
             androidx.compose.material3.Surface(
                 modifier = Modifier.weight(1f),
-                color = Color.White,
+                color = Color(0xFF262C33),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp)
             ) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(10.dp)) {
-                    androidx.compose.material3.Text(uiText("میانگین هر تماس پاسخ‌داده‌شده"), fontSize = 10.sp, color = Color(0xFF85858E))
+                    androidx.compose.material3.Text(uiText("میانگین هر تماس پاسخ‌داده‌شده"), fontSize = 10.sp, color = Color(0xFF9CA5B1))
                     androidx.compose.material3.Text(formatCallDuration(stats.averageDurationSeconds), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 }
             }
             androidx.compose.material3.Surface(
                 modifier = Modifier.weight(1f),
-                color = Color.White,
+                color = Color(0xFF262C33),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp)
             ) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(10.dp)) {
-                    androidx.compose.material3.Text(uiText("ساعت پرتردد"), fontSize = 10.sp, color = Color(0xFF85858E))
+                    androidx.compose.material3.Text(uiText("ساعت پرتردد"), fontSize = 10.sp, color = Color(0xFF9CA5B1))
                     androidx.compose.material3.Text(stats.busiestHour?.let { "${it.toString().padStart(2, '0')}:00" } ?: "—", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 }
             }
         }
         if (stats.frequentContacts.isNotEmpty()) {
             androidx.compose.material3.Surface(
-                color = Color.White,
+                color = Color(0xFF262C33),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
             ) {
                 androidx.compose.foundation.layout.Column(
                     Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 7.dp),
                     verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)
                 ) {
-                    androidx.compose.material3.Text(uiText("پرتکرارترین مخاطبین"), fontSize = 11.sp, color = Color(0xFF85858E))
+                    androidx.compose.material3.Text(uiText("پرتکرارترین مخاطبین"), fontSize = 11.sp, color = Color(0xFF9CA5B1))
                     stats.frequentContacts.forEachIndexed { index, contact ->
                         androidx.compose.foundation.layout.Row(
                             modifier = Modifier.fillMaxWidth()
@@ -233,10 +233,10 @@ fun CallStatisticsPanel(
                                 .padding(vertical = 4.dp),
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                         ) {
-                            androidx.compose.material3.Text("${index + 1}", fontSize = 11.sp, color = Color(0xFF176B50))
+                            androidx.compose.material3.Text("${index + 1}", fontSize = 11.sp, color = Color(0xFF75C995))
                             androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
                             androidx.compose.material3.Text(contact.name, Modifier.weight(1f), fontSize = 12.sp, maxLines = 1)
-                            androidx.compose.material3.Text(uiText("${contact.count} تماس"), fontSize = 10.sp, color = Color(0xFF85858E))
+                            androidx.compose.material3.Text(uiText("${contact.count} تماس"), fontSize = 10.sp, color = Color(0xFF9CA5B1))
                         }
                     }
                 }
@@ -256,14 +256,14 @@ private fun StatTile(
 ) {
     androidx.compose.material3.Surface(
         modifier = modifier.clickable(onClick = onClick),
-        color = Color.White,
+        color = Color(0xFF262C33),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp)
     ) {
         androidx.compose.foundation.layout.Column(
             Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)
         ) {
-            androidx.compose.material3.Text(title, fontSize = 9.sp, color = Color(0xFF85858E), maxLines = 1)
+            androidx.compose.material3.Text(title, fontSize = 9.sp, color = Color(0xFF9CA5B1), maxLines = 1)
             androidx.compose.material3.Text(value, fontSize = 19.sp, color = accent, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         }
     }
