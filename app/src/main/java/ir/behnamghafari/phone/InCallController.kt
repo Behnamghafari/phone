@@ -37,6 +37,7 @@ object InCallController {
     private val calls = mutableListOf<Call>()
     private val callbacks = IdentityHashMap<Call, Call.Callback>()
     private var activeCall: Call? = null
+    private var previousNonSpeakerRoute: Int = CallAudioState.ROUTE_EARPIECE
 
     fun attach(owner: InCallService, call: Call) {
         service = owner
@@ -87,6 +88,7 @@ object InCallController {
         val handle = details.handle?.schemeSpecificPart.orEmpty()
         val name = details.callerDisplayName?.takeIf { it.isNotBlank() } ?: lookupContactName(handle)
         val audio = service?.callAudioState
+        audio?.route?.takeIf { it != CallAudioState.ROUTE_SPEAKER }?.let { previousNonSpeakerRoute = it }
         val others = calls.filter { it !== call }.map {
             val otherNumber = it.details.handle?.schemeSpecificPart.orEmpty()
             InCallOther(it.hashCode(), otherNumber,
@@ -107,13 +109,15 @@ object InCallController {
     }
 
     fun onAudioStateChanged(audio: CallAudioState) {
+        if (audio.route != CallAudioState.ROUTE_SPEAKER) previousNonSpeakerRoute = audio.route
         uiState = uiState.copy(isMuted = audio.isMuted, audioRoute = audio.route)
     }
 
     fun selectCall(key: Int) {
         val target = calls.firstOrNull { it.hashCode() == key } ?: return
         val current = activeCall
-        if (current === target) return
+        // Keep the ringing call selected so answer/reject controls remain visible.
+        if (current?.state == Call.STATE_RINGING || current === target) return
         if (current?.state == Call.STATE_ACTIVE && current.details.can(Call.Details.CAPABILITY_HOLD)) {
             runCatching { current.hold() }
         }
@@ -153,9 +157,10 @@ object InCallController {
         val available = owner.callAudioState?.supportedRouteMask ?: return
         val speakerOn = uiState.audioRoute == CallAudioState.ROUTE_SPEAKER
         if (!speakerOn && (available and CallAudioState.ROUTE_SPEAKER) != 0) {
+            if (uiState.audioRoute != CallAudioState.ROUTE_SPEAKER) previousNonSpeakerRoute = uiState.audioRoute
             owner.setAudioRoute(CallAudioState.ROUTE_SPEAKER)
         } else if (speakerOn) {
-            val fallback = when {
+            val fallback = previousNonSpeakerRoute.takeIf { (available and it) != 0 } ?: when {
                 (available and CallAudioState.ROUTE_EARPIECE) != 0 -> CallAudioState.ROUTE_EARPIECE
                 (available and CallAudioState.ROUTE_WIRED_HEADSET) != 0 -> CallAudioState.ROUTE_WIRED_HEADSET
                 (available and CallAudioState.ROUTE_BLUETOOTH) != 0 -> CallAudioState.ROUTE_BLUETOOTH
