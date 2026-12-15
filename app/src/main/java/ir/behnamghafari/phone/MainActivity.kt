@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,6 +71,32 @@ class MainActivity : ComponentActivity() {
     private var callReminders by mutableStateOf(emptyList<CallReminder>())
     private var privateContactNotes by mutableStateOf(emptyMap<Long, String>())
     private var callNotes by mutableStateOf(emptyMap<Long, String>())
+    private var pendingBackupPassword: CharArray? = null
+    private val backupExportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val password = pendingBackupPassword
+        pendingBackupPassword = null
+        if (uri != null && password != null) runCatching {
+            val bytes = PhoneBackupStore.exportEncrypted(this, phoneData, password)
+            contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("فایل برای نوشتن باز نشد.")
+            Toast.makeText(this, "نسخه پشتیبان رمزگذاری‌شده ذخیره شد.", Toast.LENGTH_LONG).show()
+        }.onFailure { Toast.makeText(this, it.message ?: "ساخت پشتیبان انجام نشد.", Toast.LENGTH_LONG).show() }
+        else if (uri == null) Toast.makeText(this, "ذخیره پشتیبان لغو شد.", Toast.LENGTH_SHORT).show()
+        password?.fill(Char.MIN_VALUE)
+    }
+    private val backupImportLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val password = pendingBackupPassword
+        pendingBackupPassword = null
+        if (uri != null && password != null) runCatching {
+            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("فایل پشتیبان خوانده نشد.")
+            val summary = PhoneBackupStore.restoreEncrypted(this, bytes, password, phoneData)
+            refreshPhoneData()
+            callReminders = CallReminderStore.read(this)
+            loadNotes()
+            Toast.makeText(this, "بازیابی انجام شد؛ علاقه‌مندی‌ها ${summary.favorites}، مسدودها ${summary.blocked}، یادآوری‌ها ${summary.remindersCount}", Toast.LENGTH_LONG).show()
+        }.onFailure { Toast.makeText(this, it.message ?: "بازیابی انجام نشد؛ رمز یا فایل را بررسی کن.", Toast.LENGTH_LONG).show() }
+        else if (uri == null) Toast.makeText(this, "بازیابی لغو شد.", Toast.LENGTH_SHORT).show()
+        password?.fill(Char.MIN_VALUE)
+    }
     private val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private val permissionsLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshPhoneData() }
     private var pendingWriteAction: (() -> Unit)? = null
@@ -83,6 +110,18 @@ class MainActivity : ComponentActivity() {
         refreshPhoneData()
     }
 
+    private fun exportBackup(password: String) {
+        pendingBackupPassword?.fill(Char.MIN_VALUE)
+        pendingBackupPassword = password.toCharArray()
+        backupExportLauncher.launch("Phone-Backup.phonebackup")
+    }
+
+    private fun importBackup(password: String) {
+        pendingBackupPassword?.fill(Char.MIN_VALUE)
+        pendingBackupPassword = password.toCharArray()
+        backupImportLauncher.launch(arrayOf("application/octet-stream", "application/*", "*/*"))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestDefaultDialerRole()
@@ -91,7 +130,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF176B50), background = Color(0xFFF6F7F8), surface = Color.White)) {
-                    PhoneHome(phoneData, spamNumbers, blockedNumbers, screeningRoleHeld, callReminders, privateContactNotes, callNotes, ::toggleSpamNumber, ::toggleBlockedNumber, ::addBlockedNumber, ::removeBlockedNumber, ::requestCallScreeningRole, ::scheduleCallReminder, ::cancelCallReminder, ::savePrivateContactNote, ::saveCallNote, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
+                    PhoneHome(phoneData, spamNumbers, blockedNumbers, screeningRoleHeld, callReminders, privateContactNotes, callNotes, ::exportBackup, ::importBackup, ::toggleSpamNumber, ::toggleBlockedNumber, ::addBlockedNumber, ::removeBlockedNumber, ::requestCallScreeningRole, ::scheduleCallReminder, ::cancelCallReminder, ::savePrivateContactNote, ::saveCallNote, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
                 }
             }
         }
@@ -351,7 +390,7 @@ private enum class CallFilter(val title: String, val type: Int?) {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers: Set<String>, screeningRoleHeld: Boolean, callReminders: List<CallReminder>, privateContactNotes: Map<Long, String>, callNotes: Map<Long, String>, onToggleSpam: (String) -> Unit, onToggleBlocked: (String) -> Unit, onAddBlocked: (String) -> Unit, onRemoveBlocked: (String) -> Unit, onRequestScreeningRole: () -> Unit, onScheduleReminder: (String, String, Long) -> Unit, onCancelReminder: (Long) -> Unit, onSaveContactNote: (Long, String) -> Unit, onSaveCallNote: (Long, String) -> Unit, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
+private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers: Set<String>, screeningRoleHeld: Boolean, callReminders: List<CallReminder>, privateContactNotes: Map<Long, String>, callNotes: Map<Long, String>, onExportBackup: (String) -> Unit, onImportBackup: (String) -> Unit, onToggleSpam: (String) -> Unit, onToggleBlocked: (String) -> Unit, onAddBlocked: (String) -> Unit, onRemoveBlocked: (String) -> Unit, onRequestScreeningRole: () -> Unit, onScheduleReminder: (String, String, Long) -> Unit, onCancelReminder: (Long) -> Unit, onSaveContactNote: (Long, String) -> Unit, onSaveCallNote: (Long, String) -> Unit, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
     var tab by remember { mutableStateOf(PhoneTab.KEYPAD) }
     var number by remember { mutableStateOf("") }
     var contactQuery by remember { mutableStateOf("") }
@@ -373,6 +412,11 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
     var reminderTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showReminders by remember { mutableStateOf(false) }
     var showBlockedNumbers by remember { mutableStateOf(false) }
+    var backupMenuExpanded by remember { mutableStateOf(false) }
+    var backupDialogMode by remember { mutableStateOf<String?>(null) }
+    var backupPassword by remember { mutableStateOf("") }
+    var backupConfirmPassword by remember { mutableStateOf("") }
+    var backupDialogError by remember { mutableStateOf<String?>(null) }
     var noteTarget by remember { mutableStateOf<PhoneNoteTarget?>(null) }
 
     val matches = remember(data.contacts, number) {
@@ -553,6 +597,13 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = { showBlockedNumbers = true }) { Text("مسدودها · ${blockedNumbers.size}", fontSize = 12.sp, color = Color(0xFFD04B4B)) }
                         TextButton(onClick = { showReminders = true }) { Text(if (callReminders.isEmpty()) "یادآوری‌ها" else "یادآوری‌ها · " + callReminders.size, fontSize = 12.sp) }
+                        Box {
+                            TextButton(onClick = { backupMenuExpanded = true }) { Text("پشتیبان", fontSize = 12.sp) }
+                            DropdownMenu(expanded = backupMenuExpanded, onDismissRequest = { backupMenuExpanded = false }) {
+                                DropdownMenuItem(text = { Text("ساخت نسخه پشتیبان") }, onClick = { backupMenuExpanded = false; backupDialogMode = "export"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
+                                DropdownMenuItem(text = { Text("بازیابی نسخه پشتیبان") }, onClick = { backupMenuExpanded = false; backupDialogMode = "import"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
+                            }
+                        }
                     }
                     Spacer(Modifier.height(5.dp))
                     if (data.canReadCalls) CallStatisticsPanel(
@@ -770,6 +821,33 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                 if (target.isContact) onSaveContactNote(target.id, value) else onSaveCallNote(target.id, value)
                 noteTarget = null
             }
+        )
+    }
+    backupDialogMode?.let { mode ->
+        AlertDialog(
+            onDismissRequest = { backupDialogMode = null; backupPassword = ""; backupConfirmPassword = "" },
+            title = { Text(if (mode == "export") "ساخت پشتیبان رمزگذاری‌شده" else "بازیابی پشتیبان") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (mode == "export") "برای حفاظت از یادداشت‌ها و اطلاعات خصوصی، یک رمز حداقل ۸ نویسه‌ای تعیین کن. این رمز را فراموش نکنی؛ امکان بازیابی بدون آن وجود ندارد." else "رمزی را وارد کن که هنگام ساخت این فایل پشتیبان استفاده کرده‌ای.")
+                    OutlinedTextField(backupPassword, { backupPassword = it; backupDialogError = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("رمز پشتیبان") }, visualTransformation = PasswordVisualTransformation())
+                    if (mode == "export") OutlinedTextField(backupConfirmPassword, { backupConfirmPassword = it; backupDialogError = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("تکرار رمز") }, visualTransformation = PasswordVisualTransformation())
+                    backupDialogError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    when {
+                        backupPassword.length < 8 -> backupDialogError = "رمز باید حداقل ۸ نویسه باشد."
+                        mode == "export" && backupPassword != backupConfirmPassword -> backupDialogError = "تکرار رمز با رمز اصلی یکسان نیست."
+                        else -> {
+                            if (mode == "export") onExportBackup(backupPassword) else onImportBackup(backupPassword)
+                            backupDialogMode = null; backupPassword = ""; backupConfirmPassword = ""
+                        }
+                    }
+                }) { Text(if (mode == "export") "انتخاب محل ذخیره" else "انتخاب فایل") }
+            },
+            dismissButton = { TextButton(onClick = { backupDialogMode = null; backupPassword = ""; backupConfirmPassword = "" }) { Text("انصراف") } }
         )
     }
     if (showBlockedNumbers) {
