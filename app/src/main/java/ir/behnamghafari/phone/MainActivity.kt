@@ -937,32 +937,62 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                             val latest = calls.first()
                             Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
                                 Column {
-                                    Row(Modifier.fillMaxWidth().clickable { expandedGroup = if (expandedGroup == key) null else key }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    val recentContact = data.contacts.firstOrNull { contact ->
+                                        contact.numbers.any { PhoneNumberMatcher.normalize(it) == PhoneNumberMatcher.normalize(latest.number) }
+                                    }
+                                    var actionsExpanded by remember(key) { mutableStateOf(false) }
+                                    Row(
+                                        Modifier.fillMaxWidth()
+                                            .clickable { expandedGroup = if (expandedGroup == key) null else key }
+                                            .padding(horizontal = 13.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        ContactAvatar(recentContact?.photoUri, latest.name ?: latest.number, 46)
+                                        Spacer(Modifier.width(12.dp))
                                         Column(Modifier.weight(1f)) {
-                                            Text(latest.name ?: latest.number.toEnglishDigits().ifBlank { uiText("شماره ناشناس") }, fontWeight = FontWeight.SemiBold)
-                                            Text(uiText(latest.typeLabel) + "  •  " + latest.dateLabel.toEnglishDigits() + if (calls.size > 1) "  •  " + calls.size + uiText(" تماس") else "",
-                                                color = Color(0xFF85858E), fontSize = 12.sp)
-                                            if (latest.name != null) Text(latest.number.toEnglishDigits(), color = Color(0xFF85858E), fontSize = 12.sp)
+                                            Text(
+                                                latest.name ?: latest.number.toEnglishDigits().ifBlank { uiText("شماره ناشناس") },
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color(0xFF222229),
+                                                maxLines = 1
+                                            )
+                                            Text(
+                                                uiText(latest.typeLabel) + "  •  " + latest.dateLabel.toEnglishDigits() +
+                                                    if (calls.size > 1) "  •  " + calls.size + uiText(" تماس") else "",
+                                                color = Color(0xFF85858E), fontSize = 11.sp, maxLines = 1
+                                            )
+                                            if (latest.name != null) Text(latest.number.toEnglishDigits(), color = Color(0xFF85858E), fontSize = 11.sp)
                                             if (PhoneNumberMatcher.normalize(latest.number) in blockedNumbers) {
-                                                Text(uiText("شماره در فهرست مسدودهاست"), color = Color(0xFFD04B4B), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                                Text(uiText("شماره در فهرست مسدودهاست"), color = Color(0xFFD04B4B), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                             }
                                             if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) {
-                                                Text(uiText("⚠ شماره گزارش‌شده به‌عنوان مزاحم"), color = Color(0xFFD64545), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                                Text(uiText("⚠ شماره گزارش‌شده به‌عنوان مزاحم"), color = Color(0xFFD64545), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                             }
                                         }
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            IconButton(onClick = { onDial(latest.number) }) { Icon(Icons.Default.Call, uiText("تماس مجدد"), tint = Color(0xFF20A66A)) }
-                                            TextButton(onClick = { reminderTarget = latest.number to (latest.name ?: latest.number) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                                                Text(uiText("یادآوری"), fontSize = 10.sp, color = Color(0xFF176B50))
+                                        IconButton(onClick = { onDial(latest.number) }) {
+                                            Icon(Icons.Default.Call, uiText("تماس مجدد"), tint = Color(0xFF20A66A))
+                                        }
+                                        Box {
+                                            IconButton(onClick = { actionsExpanded = true }) {
+                                                Icon(Icons.Default.MoreVert, uiText("منو"), tint = Color(0xFF777780))
                                             }
-                                            TextButton(onClick = { noteTarget = PhoneNoteTarget(false, latest.id, latest.typeLabel + " · " + latest.dateLabel, callNotes[latest.id].orEmpty()) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                                                Text(if (callNotes[latest.id].isNullOrBlank()) uiText("یادداشت") else uiText("ویرایش یادداشت"), fontSize = 10.sp, color = Color(0xFF176B50))
-                                            }
-                                            TextButton(onClick = { onToggleBlocked(latest.number) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                                                Text(if (PhoneNumberMatcher.normalize(latest.number) in blockedNumbers) uiText("رفع مسدودی") else uiText("مسدود"), fontSize = 10.sp, color = Color(0xFFD04B4B))
-                                            }
-                                            TextButton(onClick = { onToggleSpam(latest.number) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                                                Text(if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) uiText("لغو گزارش") else uiText("گزارش مزاحم"), fontSize = 10.sp, color = if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) Color(0xFF777780) else Color(0xFFD64545))
+                                            DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
+                                                DropdownMenuItem(
+                                                    text = { Text(uiText("یادآوری")) },
+                                                    onClick = { actionsExpanded = false; reminderTarget = latest.number to (latest.name ?: latest.number) }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(if (callNotes[latest.id].isNullOrBlank()) uiText("یادداشت") else uiText("ویرایش یادداشت")) },
+                                                    onClick = { actionsExpanded = false; noteTarget = PhoneNoteTarget(false, latest.id, latest.typeLabel + " · " + latest.dateLabel, callNotes[latest.id].orEmpty()) }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(if (PhoneNumberMatcher.normalize(latest.number) in blockedNumbers) uiText("رفع مسدودی") else uiText("مسدود")) },
+                                                    onClick = { actionsExpanded = false; onToggleBlocked(latest.number) }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) uiText("لغو گزارش") else uiText("گزارش مزاحم")) },
+                                                    onClick = { actionsExpanded = false; onToggleSpam(latest.number) }
+                                                )
                                             }
                                         }
                                     }
@@ -1178,17 +1208,46 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
 
 @Composable
 private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> Unit, onToggleFavorite: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        ContactAvatar(contact.photoUri, contact.name, 44)
-        Spacer(Modifier.width(11.dp))
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White)
+            .clickable(onClick = onOpen)
+            .padding(horizontal = 13.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ContactAvatar(contact.photoUri, contact.name, 48)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(contact.name, fontWeight = FontWeight.SemiBold, color = Color(0xFF222229))
-            Text(contact.number.toEnglishDigits().ifBlank { uiText("شماره‌ای ثبت نشده") }, color = Color(0xFF85858E), fontSize = 12.sp)
+            Text(contact.name, fontWeight = FontWeight.SemiBold, color = Color(0xFF222229), maxLines = 1)
+            val secondary = contact.company.ifBlank { contact.jobTitle }.ifBlank {
+                contact.number.toEnglishDigits().ifBlank { uiText("شماره‌ای ثبت نشده") }
+            }
+            Text(secondary, color = Color(0xFF85858E), fontSize = 11.sp, maxLines = 1)
+            if (contact.number.isNotBlank() && secondary != contact.number) {
+                Text(contact.number.toEnglishDigits(), color = Color(0xFF85858E), fontSize = 11.sp, maxLines = 1)
+            }
         }
         IconButton(onClick = onToggleFavorite) {
-            Icon(if (contact.isFavorite) Icons.Default.Star else Icons.Default.StarBorder, uiText("علاقه‌مندی"), tint = if (contact.isFavorite) Color(0xFFE3A329) else Color(0xFF9A9AA2))
+            Icon(
+                if (contact.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                uiText("علاقه‌مندی"),
+                tint = if (contact.isFavorite) Color(0xFFE3A329) else Color(0xFFB0B0B7)
+            )
         }
-        IconButton(onClick = onCall, enabled = contact.number.isNotBlank()) { Icon(Icons.Default.Call, uiText("تماس"), tint = if (contact.number.isNotBlank()) Color(0xFF20A66A) else Color(0xFFBDBDC3)) }
+        Box(
+            Modifier.size(40.dp).background(
+                if (contact.number.isNotBlank()) Color(0xFFEAF5EF) else Color(0xFFF2F2F4),
+                CircleShape
+            ).clickable(enabled = contact.number.isNotBlank(), onClick = onCall),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.Call, uiText("تماس"),
+                tint = if (contact.number.isNotBlank()) Color(0xFF20A66A) else Color(0xFFBDBDC3),
+                modifier = Modifier.size(19.dp)
+            )
+        }
     }
 }
 
