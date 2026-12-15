@@ -66,6 +66,7 @@ object InCallController {
     }
 
     fun detach(call: Call) {
+        if (activeCall === call && CallRecordingManager.isRecording) service?.let { CallRecordingManager.stop(it) }
         callbacks.remove(call)?.let { call.unregisterCallback(it) }
         calls.remove(call)
         if (activeCall === call) activeCall = chooseNextCall()
@@ -84,6 +85,7 @@ object InCallController {
 
     private fun publish() {
         val call = activeCall ?: return
+        if (call.state == Call.STATE_DISCONNECTED && CallRecordingManager.isRecording) service?.let { CallRecordingManager.stop(it) }
         val details = call.details
         val handle = details.handle?.schemeSpecificPart.orEmpty()
         val name = details.callerDisplayName?.takeIf { it.isNotBlank() } ?: lookupContactName(handle)
@@ -116,6 +118,7 @@ object InCallController {
     fun selectCall(key: Int) {
         val target = calls.firstOrNull { it.hashCode() == key } ?: return
         val current = activeCall
+        if (current !== target && CallRecordingManager.isRecording) service?.let { CallRecordingManager.stop(it) }
         // Keep the ringing call selected so answer/reject controls remain visible.
         if (current?.state == Call.STATE_RINGING || current === target) return
         if (current?.state == Call.STATE_ACTIVE && current.details.can(Call.Details.CAPABILITY_HOLD)) {
