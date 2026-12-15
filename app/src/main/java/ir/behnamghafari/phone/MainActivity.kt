@@ -542,9 +542,11 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                 )
             } else when (tab) {
                 PhoneTab.KEYPAD -> Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(number.ifEmpty { "شماره را وارد کنید" }, Modifier.fillMaxWidth().padding(vertical = 9.dp), textAlign = TextAlign.Center,
-                        fontSize = if (number.isEmpty()) 17.sp else 28.sp, color = if (number.isEmpty()) Color(0xFF9999A2) else Color(0xFF202027),
-                        fontWeight = FontWeight.Medium, maxLines = 1)
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Text(number.ifEmpty { "شماره را وارد کنید" }, Modifier.fillMaxWidth().padding(vertical = 9.dp), textAlign = TextAlign.Center,
+                            fontSize = if (number.isEmpty()) 17.sp else 28.sp, color = if (number.isEmpty()) Color(0xFF9999A2) else Color(0xFF202027),
+                            fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
                     if (number.isBlank() && frequent.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("پرتکرارها", fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -567,14 +569,14 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     } else if (number.isNotBlank()) {
                         Text("مخاطبی با این شماره پیدا نشد", color = Color(0xFF9999A2), fontSize = 12.sp)
                     }
-                    val keys = listOf(listOf("۱", "۲", "۳"), listOf("۴", "۵", "۶"), listOf("۷", "۸", "۹"), listOf("*", "۰", "#"))
+                    val keys = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("*", "0", "#"))
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             keys.forEach { row ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     row.forEach { key ->
                                         Box(Modifier.weight(1f).padding(vertical = 3.dp).size(64.dp).background(Color.White, CircleShape)
-                                            .combinedClickable(onClick = { number += key.toLatinDigit() }, onLongClick = { if (key == "۰") number += "+" }),
+                                            .combinedClickable(onClick = { number += key.toLatinDigit() }, onLongClick = { if (key == "0") number += "+" }),
                                             contentAlignment = Alignment.Center) {
                                             Text(key, fontSize = 26.sp, color = Color(0xFF222229))
                                         }
