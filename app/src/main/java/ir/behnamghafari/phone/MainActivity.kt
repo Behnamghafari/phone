@@ -277,7 +277,12 @@ private val phoneTranslations = mapOf(
     "فیلتر مخاطب: " to "Contact filter: ",
     " مخاطب " to " contact ",
     "ردشده" to "Rejected",
-    "مسدودشده" to "Blocked"
+    "مسدودشده" to "Blocked",
+    "تماس سریع و آسان" to "Quick and easy calling",
+    "دفترچه تلفن" to "Address book",
+    "جست‌وجو" to "Search",
+    "منو" to "Menu",
+    "شماره‌های مسدود" to "Blocked numbers"
 )
 
 internal fun uiText(value: String): String = if (useEnglishUi) {
