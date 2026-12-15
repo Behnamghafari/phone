@@ -650,6 +650,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
     var showReminders by remember { mutableStateOf(false) }
     var showBlockedNumbers by remember { mutableStateOf(false) }
     var backupMenuExpanded by remember { mutableStateOf(false) }
+    var topMenuExpanded by remember { mutableStateOf(false) }
     var backupDialogMode by remember { mutableStateOf<String?>(null) }
     var backupPassword by remember { mutableStateOf("") }
     var backupConfirmPassword by remember { mutableStateOf("") }
@@ -727,21 +728,48 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
 
     Scaffold(containerColor = Color(0xFFF6F7F8), bottomBar = {
         NavigationBar(containerColor = Color.White) {
-            NavigationBarItem(tab == PhoneTab.KEYPAD, { tab = PhoneTab.KEYPAD }, icon = { Icon(Icons.Default.Call, null) }, label = { Text(uiText("شماره‌گیر")) })
+            NavigationBarItem(tab == PhoneTab.KEYPAD, { tab = PhoneTab.KEYPAD }, icon = { Icon(Icons.Default.Call, null) }, label = { Text(uiText("تلفن")) })
             NavigationBarItem(tab == PhoneTab.RECENTS, { tab = PhoneTab.RECENTS }, icon = { Icon(Icons.Default.History, null) }, label = { Text(uiText("تماس‌ها")) })
             NavigationBarItem(tab == PhoneTab.CONTACTS, { tab = PhoneTab.CONTACTS }, icon = { Icon(Icons.Default.Contacts, null) }, label = { Text(uiText("مخاطبین")) })
         }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 14.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(selectedContact?.name ?: uiText("تلفن"), fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17171B))
-                if (selectedContact != null) {
-                    Surface(shape = CircleShape, color = Color.White, onClick = { selectedContact = null }) {
-                        Text("‹", Modifier.padding(horizontal = 15.dp, vertical = 5.dp), fontSize = 27.sp, color = Color(0xFF45454D))
+            Row(
+                Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        selectedContact?.name ?: uiText("تلفن"),
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF17171B),
+                        maxLines = 1
+                    )
+                    if (selectedContact == null) {
+                        Text(
+                            if (tab == PhoneTab.KEYPAD) uiText("تماس سریع و آسان") else if (tab == PhoneTab.RECENTS) uiText("تماس‌های اخیر") else uiText("دفترچه تلفن"),
+                            fontSize = 11.sp,
+                            color = Color(0xFF92929A)
+                        )
                     }
-                } else {
-                    Surface(shape = CircleShape, color = Color.White, onClick = onRefresh) {
-                        Icon(Icons.Default.Search, uiText("به‌روزرسانی"), Modifier.padding(12.dp), tint = Color(0xFF45454D))
+                }
+                Surface(shape = CircleShape, color = Color.White, onClick = {
+                    if (selectedContact != null) selectedContact = null else { tab = PhoneTab.CONTACTS; contactQuery = "" }
+                }) {
+                    Icon(Icons.Default.Search, uiText("جست‌وجو"), Modifier.padding(11.dp), tint = Color(0xFF45454D))
+                }
+                Spacer(Modifier.width(7.dp))
+                Box {
+                    Surface(shape = CircleShape, color = Color.White, onClick = { topMenuExpanded = true }) {
+                        Icon(Icons.Default.MoreVert, uiText("منو"), Modifier.padding(11.dp), tint = Color(0xFF45454D))
+                    }
+                    DropdownMenu(expanded = topMenuExpanded, onDismissRequest = { topMenuExpanded = false }) {
+                        DropdownMenuItem(text = { Text(uiText("به‌روزرسانی")) }, onClick = { topMenuExpanded = false; onRefresh() })
+                        DropdownMenuItem(text = { Text(uiText("یادآوری‌ها")) }, onClick = { topMenuExpanded = false; showReminders = true })
+                        DropdownMenuItem(text = { Text(uiText("شماره‌های مسدود")) }, onClick = { topMenuExpanded = false; showBlockedNumbers = true })
+                        DropdownMenuItem(text = { Text(uiText("ساخت نسخه پشتیبان")) }, onClick = { topMenuExpanded = false; backupDialogMode = "export"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
+                        DropdownMenuItem(text = { Text(uiText("بازیابی نسخه پشتیبان")) }, onClick = { topMenuExpanded = false; backupDialogMode = "import"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
                     }
                 }
             }
@@ -808,14 +836,36 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     }
                     val keys = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("*", "0", "#"))
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            keys.forEach { row ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    row.forEach { key ->
-                                        Box(Modifier.weight(1f).padding(vertical = 3.dp).size(64.dp).background(Color.White, CircleShape)
-                                            .combinedClickable(onClick = { number += key.toLatinDigit() }, onLongClick = { if (key == "0") number += "+" }),
-                                            contentAlignment = Alignment.Center) {
-                                            Text(key, fontSize = 26.sp, color = Color(0xFF222229))
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color.White,
+                            shape = RoundedCornerShape(28.dp),
+                            shadowElevation = 1.dp
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                val keyLetters = mapOf("2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ")
+                                keys.forEach { row ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        row.forEach { key ->
+                                            Box(
+                                                Modifier.weight(1f).padding(vertical = 3.dp).height(66.dp)
+                                                    .background(Color(0xFFF6F7F9), CircleShape)
+                                                    .combinedClickable(
+                                                        onClick = { number += key.toLatinDigit() },
+                                                        onLongClick = { if (key == "0") number += "+" }
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                                    Text(key, fontSize = 25.sp, fontWeight = FontWeight.Medium, color = Color(0xFF202027))
+                                                    keyLetters[key]?.let {
+                                                        Text(it, fontSize = 8.sp, letterSpacing = 1.4.sp, color = Color(0xFF92929A))
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
