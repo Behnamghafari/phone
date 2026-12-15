@@ -916,7 +916,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                             row.forEach { key ->
                                                 Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 3.dp).background(Color(0xFF101419), RoundedCornerShape(50))
-                                                    .combinedClickable(onClick = { number += key.toLatinDigit() }, onLongClick = { if (key == "0") number += "+" }),
+                                                    .combinedClickable(onClick = { number += key }, onLongClick = { if (key == "0") number += "+" }),
                                                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                                     Text(key, color = Color(0xFFE5E9EF), fontSize = 27.sp)
                                                     letters[key]?.let { Text(it, color = Color(0xFFC0C6CE), fontSize = 10.sp, letterSpacing = 0.5.sp) }
