@@ -18,6 +18,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -40,8 +42,10 @@ class InCallActivity : ComponentActivity() {
             setTurnScreenOn(true)
         }
         setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides if (useEnglishUi) LayoutDirection.Ltr else LayoutDirection.Rtl) {
             MaterialTheme(colorScheme = darkColorScheme(primary = callGreen, background = callBg, surface = Color(0xFF1D2A34))) {
                 InCallScreen(onClose = { finish() })
+            }
             }
         }
     }
