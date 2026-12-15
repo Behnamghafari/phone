@@ -152,13 +152,13 @@ object InCallController {
         val owner = service ?: return
         val available = owner.callAudioState?.supportedRouteMask ?: return
         val speakerOn = uiState.audioRoute == CallAudioState.ROUTE_SPEAKER
-        if (!speakerOn && available and CallAudioState.ROUTE_SPEAKER != 0) {
+        if (!speakerOn && (available and CallAudioState.ROUTE_SPEAKER) != 0) {
             owner.setAudioRoute(CallAudioState.ROUTE_SPEAKER)
         } else if (speakerOn) {
             val fallback = when {
-                available and CallAudioState.ROUTE_EARPIECE != 0 -> CallAudioState.ROUTE_EARPIECE
-                available and CallAudioState.ROUTE_WIRED_HEADSET != 0 -> CallAudioState.ROUTE_WIRED_HEADSET
-                available and CallAudioState.ROUTE_BLUETOOTH != 0 -> CallAudioState.ROUTE_BLUETOOTH
+                (available and CallAudioState.ROUTE_EARPIECE) != 0 -> CallAudioState.ROUTE_EARPIECE
+                (available and CallAudioState.ROUTE_WIRED_HEADSET) != 0 -> CallAudioState.ROUTE_WIRED_HEADSET
+                (available and CallAudioState.ROUTE_BLUETOOTH) != 0 -> CallAudioState.ROUTE_BLUETOOTH
                 else -> return
             }
             owner.setAudioRoute(fallback)
