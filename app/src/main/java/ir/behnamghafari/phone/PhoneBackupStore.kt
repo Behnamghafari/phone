@@ -72,9 +72,9 @@ object PhoneBackupStore {
                 .put("values", JSONArray(contact.categories)))
         }
         root.put("categories", categories)
-        root.put("spamNumbers", stringSet(local.getStringSet("reported_spam_numbers", emptySet())))
+        root.put("spamNumbers", stringSet(local.getStringSet("reported_spam_numbers", emptySet()).orEmpty()))
         root.put("blockedNumbers", stringSet(context.getSharedPreferences("phone_blocking", Context.MODE_PRIVATE)
-            .getStringSet("blocked_numbers", emptySet())))
+            .getStringSet("blocked_numbers", emptySet()).orEmpty()))
 
         val reminders = JSONArray()
         CallReminderStore.read(context).forEach {
