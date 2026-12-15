@@ -21,15 +21,21 @@ data class DuplicateContactPair(
 )
 
 fun duplicateContactPairs(contacts: List<PhoneContact>): List<DuplicateContactPair> {
+    val byNumber = contacts.flatMap { contact ->
+        contact.numbers.mapNotNull { number ->
+            PhoneNumberMatcher.normalize(number).takeIf { it.isNotBlank() }?.let { it to Pair(contact, number) }
+        }
+    }.groupBy({ it.first }, { it.second })
+    val seen = mutableSetOf<Pair<Long, Long>>()
     val result = mutableListOf<DuplicateContactPair>()
-    for (i in contacts.indices) {
-        for (j in i + 1 until contacts.size) {
-            val common = contacts[i].numbers.map(PhoneNumberMatcher::normalize)
-                .intersect(contacts[j].numbers.map(PhoneNumberMatcher::normalize).toSet())
-                .firstOrNull { it.isNotBlank() }
-            if (common != null) {
-                val display = contacts[i].numbers.firstOrNull { PhoneNumberMatcher.normalize(it) == common }.orEmpty()
-                result += DuplicateContactPair(contacts[i], contacts[j], display)
+    byNumber.values.forEach { entries ->
+        for (i in entries.indices) {
+            for (j in i + 1 until entries.size) {
+                val first = entries[i].first
+                val second = entries[j].first
+                if (first.id == second.id) continue
+                val key = minOf(first.id, second.id) to maxOf(first.id, second.id)
+                if (seen.add(key)) result += DuplicateContactPair(first, second, entries[i].second)
             }
         }
     }

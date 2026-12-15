@@ -165,14 +165,28 @@ class MainActivity : ComponentActivity() {
 
     private fun deleteContact(contactId: Long) {
         withWriteContacts {
-            runCatching { ContactWriter.delete(contentResolver, contactId); refreshPhoneData() }
+            runCatching {
+                ContactWriter.delete(contentResolver, contactId)
+                favoriteIds = favoriteIds - contactId
+                getSharedPreferences("phone_local", Context.MODE_PRIVATE).edit()
+                    .putStringSet("favorite_contact_ids", favoriteIds.map { it.toString() }.toSet()).apply()
+                refreshPhoneData()
+            }
                 .onFailure { Toast.makeText(this, "حذف مخاطب انجام نشد", Toast.LENGTH_LONG).show() }
         }
     }
 
     private fun mergeContacts(firstId: Long, secondId: Long) {
         withWriteContacts {
-            runCatching { ContactWriter.merge(contentResolver, firstId, secondId); refreshPhoneData() }
+            runCatching {
+                ContactWriter.merge(contentResolver, firstId, secondId)
+                val updated = favoriteIds.toMutableSet()
+                if (updated.remove(secondId)) updated.add(firstId)
+                favoriteIds = updated
+                getSharedPreferences("phone_local", Context.MODE_PRIVATE).edit()
+                    .putStringSet("favorite_contact_ids", updated.map { it.toString() }.toSet()).apply()
+                refreshPhoneData()
+            }
                 .onFailure { Toast.makeText(this, "ادغام مخاطبین انجام نشد", Toast.LENGTH_LONG).show() }
         }
     }
