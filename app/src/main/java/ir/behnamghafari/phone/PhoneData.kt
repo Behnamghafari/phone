@@ -171,7 +171,10 @@ object PhoneDataReader {
 
 object ContactSearch {
     fun matches(contact: PhoneContact, query: String): Boolean {
-        val terms = query.trim().split(Regex("\\s+")).filter(String::isNotBlank)
+        val normalizedQuery = query.trim()
+            .replace(Regex("^0098[\\s-]*"), "0")
+            .replace(Regex("^\\+?98[\\s-]*"), "0")
+        val terms = normalizedQuery.split(Regex("\\s+")).filter(String::isNotBlank)
         if (terms.isEmpty()) return true
         val fields = buildList {
             add(contact.name)
