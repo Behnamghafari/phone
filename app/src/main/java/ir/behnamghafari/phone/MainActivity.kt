@@ -182,9 +182,20 @@ private val phoneTranslations = mapOf(
     "درخواست دسترسی" to "Grant access"
 )
 
-private fun uiText(value: String): String = if (useEnglishUi) phoneTranslations[value] ?: value else value
+private fun uiText(value: String): String = if (useEnglishUi) {
+    phoneTranslations.entries.sortedByDescending { it.key.length }
+        .fold(value) { result, entry -> result.replace(entry.key, entry.value) }
+} else value
 
-private fun String.toEnglishDigits(): String = mapOf('۰' to '0', '۱' to '1', '۲' to '2', '۳' to '3', '۴' to '4', '۵' to '5', '۶' to '6', '۷' to '7', '۸' to '8', '۹' to '9').let { map -> map.map { (fa, en) -> fa to en }.toMap().let { table -> mapKeys { it.key }.keys.fold(this) { text, digit -> text.replace(digit, table.getValue(digit)) } } }
+private fun String.toEnglishDigits(): String = buildString {
+    this@toEnglishDigits.forEach { digit ->
+        append(when (digit) {
+            '۰' -> '0'; '۱' -> '1'; '۲' -> '2'; '۳' -> '3'; '۴' -> '4'
+            '۵' -> '5'; '۶' -> '6'; '۷' -> '7'; '۸' -> '8'; '۹' -> '9'
+            else -> digit
+        })
+    }
+}
 
 class MainActivity : ComponentActivity() {
     var phoneData by mutableStateOf(PhoneData())
@@ -760,7 +771,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         CallFilter.entries.forEach { item ->
                             FilterChip(selected = filter == item, onClick = { filter = item; statsNumberFilter = null; statsScopeActive = false; expandedGroup = null },
-                                label = { Text(item.title, fontSize = 10.sp) }, modifier = Modifier.weight(1f))
+                                label = { Text(uiText(item.title), fontSize = 10.sp) }, modifier = Modifier.weight(1f))
                         }
                     }
                     Spacer(Modifier.height(6.dp))
@@ -775,10 +786,10 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                 Column {
                                     Row(Modifier.fillMaxWidth().clickable { expandedGroup = if (expandedGroup == key) null else key }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
-                                            Text(latest.name ?: latest.number.ifBlank { uiText("شماره ناشناس") }, fontWeight = FontWeight.SemiBold)
+                                            Text(latest.name ?: latest.number.toEnglishDigits().ifBlank { uiText("شماره ناشناس") }, fontWeight = FontWeight.SemiBold)
                                             Text(latest.typeLabel + "  •  " + latest.dateLabel + if (calls.size > 1) "  •  " + calls.size + uiText(" تماس") else "",
                                                 color = Color(0xFF85858E), fontSize = 12.sp)
-                                            if (latest.name != null) Text(latest.number, color = Color(0xFF85858E), fontSize = 12.sp)
+                                            if (latest.name != null) Text(latest.number.toEnglishDigits(), color = Color(0xFF85858E), fontSize = 12.sp)
                                             if (PhoneNumberMatcher.normalize(latest.number) in blockedNumbers) {
                                                 Text(uiText("شماره در فهرست مسدودهاست"), color = Color(0xFFD04B4B), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                             }
@@ -1019,7 +1030,7 @@ private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> 
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f)) {
             Text(contact.name, fontWeight = FontWeight.SemiBold, color = Color(0xFF222229))
-            Text(contact.number.ifBlank { uiText("شماره‌ای ثبت نشده") }, color = Color(0xFF85858E), fontSize = 12.sp)
+            Text(contact.number.toEnglishDigits().ifBlank { uiText("شماره‌ای ثبت نشده") }, color = Color(0xFF85858E), fontSize = 12.sp)
         }
         IconButton(onClick = onToggleFavorite) {
             Icon(if (contact.isFavorite) Icons.Default.Star else Icons.Default.StarBorder, uiText("علاقه‌مندی"), tint = if (contact.isFavorite) Color(0xFFE3A329) else Color(0xFF9A9AA2))
