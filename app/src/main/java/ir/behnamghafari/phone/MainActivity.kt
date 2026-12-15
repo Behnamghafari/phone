@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.MergeType
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material3.*
@@ -598,7 +599,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         TextButton(onClick = { showBlockedNumbers = true }) { Text("مسدودها · ${blockedNumbers.size}", fontSize = 12.sp, color = Color(0xFFD04B4B)) }
                         TextButton(onClick = { showReminders = true }) { Text(if (callReminders.isEmpty()) "یادآوری‌ها" else "یادآوری‌ها · " + callReminders.size, fontSize = 12.sp) }
                         Box {
-                            TextButton(onClick = { backupMenuExpanded = true }) { Text("پشتیبان", fontSize = 12.sp) }
+                            IconButton(onClick = { backupMenuExpanded = true }) { Icon(Icons.Default.MoreVert, "پشتیبان‌گیری و بازیابی") }
                             DropdownMenu(expanded = backupMenuExpanded, onDismissRequest = { backupMenuExpanded = false }) {
                                 DropdownMenuItem(text = { Text("ساخت نسخه پشتیبان") }, onClick = { backupMenuExpanded = false; backupDialogMode = "export"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
                                 DropdownMenuItem(text = { Text("بازیابی نسخه پشتیبان") }, onClick = { backupMenuExpanded = false; backupDialogMode = "import"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
@@ -829,7 +830,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
             title = { Text(if (mode == "export") "ساخت پشتیبان رمزگذاری‌شده" else "بازیابی پشتیبان") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (mode == "export") "برای حفاظت از یادداشت‌ها و اطلاعات خصوصی، یک رمز حداقل ۸ نویسه‌ای تعیین کن. این رمز را فراموش نکنی؛ امکان بازیابی بدون آن وجود ندارد." else "رمزی را وارد کن که هنگام ساخت این فایل پشتیبان استفاده کرده‌ای.")
+                    Text(if (mode == "export") "برای حفاظت از یادداشت‌ها و اطلاعات خصوصی، یک رمز حداقل ۸ نویسه‌ای تعیین کن. این رمز را فراموش نکنی؛ امکان بازیابی بدون آن وجود ندارد." else "رمزی را وارد کن که هنگام ساخت این فایل پشتیبان استفاده کرده‌ای. بازیابی، تنظیمات و یادداشت‌های فعلی برنامه را جایگزین می‌کند. مخاطبین و تاریخچه تماس خود اندروید داخل فایل نیستند؛ اطلاعات مرتبط با مخاطبین موجود بر اساس شماره تطبیق داده می‌شود.")
                     OutlinedTextField(backupPassword, { backupPassword = it; backupDialogError = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("رمز پشتیبان") }, visualTransformation = PasswordVisualTransformation())
                     if (mode == "export") OutlinedTextField(backupConfirmPassword, { backupConfirmPassword = it; backupDialogError = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("تکرار رمز") }, visualTransformation = PasswordVisualTransformation())
                     backupDialogError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
