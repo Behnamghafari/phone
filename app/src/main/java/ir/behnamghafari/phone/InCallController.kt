@@ -25,6 +25,7 @@ data class InCallUiState(
     val canHold: Boolean = false,
     val connectedAt: Long = 0L,
     val ended: Boolean = false,
+    val isSpam: Boolean = false,
     val otherCalls: List<InCallOther> = emptyList()
 )
 
@@ -93,6 +94,7 @@ object InCallController {
             canHold = call.details.can(Call.Details.CAPABILITY_HOLD),
             connectedAt = details.connectTimeMillis,
             ended = call.state == Call.STATE_DISCONNECTED,
+            isSpam = SpamNumberStore.read(service ?: return).contains(PhoneNumberMatcher.normalize(handle)),
             otherCalls = others
         )
     }
