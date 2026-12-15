@@ -66,6 +66,8 @@ class MainActivity : ComponentActivity() {
     private var contactCategories: Map<Long, Set<String>> = emptyMap()
     private var spamNumbers by mutableStateOf(SpamNumberStore.read(this))
     private var callReminders by mutableStateOf(emptyList<CallReminder>())
+    private var privateContactNotes by mutableStateOf(emptyMap<Long, String>())
+    private var callNotes by mutableStateOf(emptyMap<Long, String>())
     private val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private val permissionsLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshPhoneData() }
     private var pendingWriteAction: (() -> Unit)? = null
@@ -86,13 +88,30 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF176B50), background = Color(0xFFF6F7F8), surface = Color.White)) {
-                    PhoneHome(phoneData, spamNumbers, callReminders, ::toggleSpamNumber, ::scheduleCallReminder, ::cancelCallReminder, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
+                    PhoneHome(phoneData, spamNumbers, callReminders, privateContactNotes, callNotes, ::toggleSpamNumber, ::scheduleCallReminder, ::cancelCallReminder, ::savePrivateContactNote, ::saveCallNote, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
                 }
             }
         }
     }
 
-    override fun onResume() { super.onResume(); refreshPhoneData(); callReminders = CallReminderStore.read(this) }
+    override fun onResume() { super.onResume(); refreshPhoneData(); callReminders = CallReminderStore.read(this); loadNotes() }
+
+    private fun loadNotes() {
+        privateContactNotes = CallNotesStore.readContactNotes(this)
+        callNotes = CallNotesStore.readCallNotes(this)
+    }
+
+    private fun savePrivateContactNote(contactId: Long, note: String) {
+        CallNotesStore.writeContactNote(this, contactId, note)
+        privateContactNotes = CallNotesStore.readContactNotes(this)
+        Toast.makeText(this, "یادداشت مخاطب ذخیره شد", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun saveCallNote(callId: Long, note: String) {
+        CallNotesStore.writeCallNote(this, callId, note)
+        callNotes = CallNotesStore.readCallNotes(this)
+        Toast.makeText(this, "یادداشت تماس ذخیره شد", Toast.LENGTH_SHORT).show()
+    }
 
     private fun dialNumber(number: String) {
         if (number.isNotBlank()) {
@@ -241,6 +260,7 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshPhoneData() {
         spamNumbers = SpamNumberStore.read(this)
+        loadNotes()
         favoriteIds = getSharedPreferences("phone_local", Context.MODE_PRIVATE)
             .getStringSet("favorite_contact_ids", emptySet()).orEmpty()
             .mapNotNull { it.toLongOrNull() }.toSet()
@@ -284,7 +304,7 @@ private enum class CallFilter(val title: String, val type: Int?) {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: List<CallReminder>, onToggleSpam: (String) -> Unit, onScheduleReminder: (String, String, Long) -> Unit, onCancelReminder: (Long) -> Unit, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
+private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: List<CallReminder>, privateContactNotes: Map<Long, String>, callNotes: Map<Long, String>, onToggleSpam: (String) -> Unit, onScheduleReminder: (String, String, Long) -> Unit, onCancelReminder: (Long) -> Unit, onSaveContactNote: (Long, String) -> Unit, onSaveCallNote: (Long, String) -> Unit, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
     var tab by remember { mutableStateOf(PhoneTab.KEYPAD) }
     var number by remember { mutableStateOf("") }
     var contactQuery by remember { mutableStateOf("") }
@@ -302,6 +322,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: 
     var showDuplicates by remember { mutableStateOf(false) }
     var reminderTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showReminders by remember { mutableStateOf(false) }
+    var noteTarget by remember { mutableStateOf<PhoneNoteTarget?>(null) }
 
     val matches = remember(data.contacts, number) {
         if (number.isBlank()) emptyList() else data.contacts.filter { PhoneNumberMatcher.matches(it.name, it.numbers.joinToString(" "), number) }.take(5)
@@ -407,6 +428,10 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: 
                     onSms = onSms,
                     onWhatsApp = onWhatsApp,
                     onTelegram = onTelegram,
+                    privateNote = privateContactNotes[currentContact.id].orEmpty(),
+                    callNotes = callNotes,
+                    onEditPrivateNote = { noteTarget = PhoneNoteTarget(true, currentContact.id, currentContact.name, privateContactNotes[currentContact.id].orEmpty()) },
+                    onEditCallNote = { call -> noteTarget = PhoneNoteTarget(false, call.id, call.typeLabel + " · " + call.dateLabel, callNotes[call.id].orEmpty()) },
                     onToggleFavorite = {
                         onToggleFavorite(currentContact.id)
                         selectedContact = currentContact.copy(isFavorite = !currentContact.isFavorite)
@@ -503,6 +528,9 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: 
                                             TextButton(onClick = { reminderTarget = latest.number to (latest.name ?: latest.number) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
                                                 Text("یادآوری", fontSize = 10.sp, color = Color(0xFF176B50))
                                             }
+                                            TextButton(onClick = { noteTarget = PhoneNoteTarget(false, latest.id, latest.typeLabel + " · " + latest.dateLabel, callNotes[latest.id].orEmpty()) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                                                Text(if (callNotes[latest.id].isNullOrBlank()) "یادداشت" else "ویرایش یادداشت", fontSize = 10.sp, color = Color(0xFF176B50))
+                                            }
                                             TextButton(onClick = { onToggleSpam(latest.number) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
                                                 Text(if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) "لغو گزارش" else "گزارش مزاحم", fontSize = 10.sp, color = if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) Color(0xFF777780) else Color(0xFFD64545))
                                             }
@@ -516,6 +544,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: 
                                                     Text(old.typeLabel, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                                     Text(old.dateLabel, fontSize = 11.sp, color = Color(0xFF85858E))
                                                 }
+                                                TextButton(onClick = { noteTarget = PhoneNoteTarget(false, old.id, old.typeLabel + " · " + old.dateLabel, callNotes[old.id].orEmpty()) }, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) { Text("یادداشت", fontSize = 10.sp) }
                                                 IconButton(onClick = { onDial(old.number) }) { Icon(Icons.Default.Call, "تماس مجدد", tint = Color(0xFF20A66A)) }
                                             }
                                         }
@@ -650,6 +679,18 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: 
             onSchedule = { time -> onScheduleReminder(target.first, target.second, time); reminderTarget = null }
         )
     }
+    noteTarget?.let { target ->
+        PhoneNoteDialog(
+            title = if (target.isContact) "یادداشت خصوصی مخاطب" else "یادداشت این تماس",
+            subtitle = target.title,
+            initialText = target.initialText,
+            onDismiss = { noteTarget = null },
+            onSave = { value ->
+                if (target.isContact) onSaveContactNote(target.id, value) else onSaveCallNote(target.id, value)
+                noteTarget = null
+            }
+        )
+    }
     if (showReminders) {
         CallReminderListDialog(
             reminders = callReminders,
@@ -686,6 +727,10 @@ private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> 
 private fun ContactDetails(
     contact: PhoneContact,
     calls: List<RecentCall>,
+    privateNote: String,
+    callNotes: Map<Long, String>,
+    onEditPrivateNote: () -> Unit,
+    onEditCallNote: (RecentCall) -> Unit,
     onCall: (String) -> Unit,
     onSms: (String) -> Unit,
     onWhatsApp: (String) -> Unit,
@@ -833,6 +878,24 @@ private fun ContactDetails(
             }
         }
 
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("یادداشت خصوصی", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+                    Text("فقط در همین برنامه ذخیره می‌شود", fontSize = 11.sp, color = Color(0xFF8A8A93))
+                }
+                TextButton(onClick = onEditPrivateNote) { Text(if (privateNote.isBlank()) "افزودن" else "ویرایش") }
+            }
+            Surface(color = Color.White, shape = RoundedCornerShape(18.dp)) {
+                Text(
+                    privateNote.ifBlank { "برای این مخاطب هنوز یادداشت خصوصی ثبت نشده است." },
+                    Modifier.fillMaxWidth().padding(15.dp),
+                    fontSize = 13.sp,
+                    color = if (privateNote.isBlank()) Color(0xFF9999A2) else Color(0xFF282830)
+                )
+            }
+        }
+
         val profileFields = listOf(
             "شرکت" to contact.company,
             "عنوان شغلی" to contact.jobTitle,
@@ -909,13 +972,21 @@ private fun ContactDetails(
                                     Text(call.typeLabel, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF292930))
                                     Text(call.dateLabel, fontSize = 11.sp, color = Color(0xFF898992))
                                 }
-                                if (call.durationSeconds > 0) {
-                                    Text(
+                                Column(horizontalAlignment = Alignment.End) {
+                                    if (call.durationSeconds > 0) {
+                                        Text(
                                         "${call.durationSeconds / 60}:${(call.durationSeconds % 60).toString().padStart(2, '0')}",
                                         fontSize = 12.sp,
                                         color = Color(0xFF777780)
-                                    )
+                                        )
+                                    }
+                                    TextButton(onClick = { onEditCallNote(call) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                                        Text(if (callNotes[call.id].isNullOrBlank()) "یادداشت" else "ویرایش", fontSize = 10.sp)
+                                    }
                                 }
+                            }
+                            if (!callNotes[call.id].isNullOrBlank()) {
+                                Text(callNotes[call.id].orEmpty(), Modifier.fillMaxWidth().padding(start = 49.dp, bottom = 10.dp), fontSize = 11.sp, color = Color(0xFF68736D), maxLines = 3)
                             }
                         }
                     }
