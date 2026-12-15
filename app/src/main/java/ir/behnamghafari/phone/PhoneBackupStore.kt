@@ -147,10 +147,13 @@ object PhoneBackupStore {
             }
         }
 
-        val localEditor = prefs.edit().putStringSet("favorite_contact_ids", favoriteIds.map(Long::toString).toSet())
+        val localEditor = prefs.edit()
             .putStringSet("reported_spam_numbers", readStringSet(root.optJSONArray("spamNumbers")))
-        prefs.all.keys.filter { it.startsWith("contact_categories_") }.forEach(localEditor::remove)
-        categoryMap.forEach { (id, tags) -> localEditor.putStringSet("contact_categories_$id", tags) }
+        if (currentData.canReadContacts) {
+            localEditor.putStringSet("favorite_contact_ids", favoriteIds.map(Long::toString).toSet())
+            prefs.all.keys.filter { it.startsWith("contact_categories_") }.forEach(localEditor::remove)
+            categoryMap.forEach { (id, tags) -> localEditor.putStringSet("contact_categories_$id", tags) }
+        }
         check(localEditor.commit()) { "ذخیره تنظیمات انجام نشد." }
 
         val blocked = readStringSet(root.optJSONArray("blockedNumbers"))
@@ -188,8 +191,10 @@ object PhoneBackupStore {
         }
         val contactsJson = JSONObject()
         contactNoteMap.forEach { (id, note) -> contactsJson.put(id, note) }
-        check(notesPrefs.edit().putString("contact_notes", contactsJson.toString())
-            .putString("call_notes", restoredCallNotes.toString()).commit()) { "ذخیره یادداشت‌ها انجام نشد." }
+        val notesEditor = notesPrefs.edit()
+        if (currentData.canReadContacts) notesEditor.putString("contact_notes", contactsJson.toString())
+        if (currentData.canReadCalls) notesEditor.putString("call_notes", restoredCallNotes.toString())
+        check(notesEditor.commit()) { "ذخیره یادداشت‌ها انجام نشد." }
 
         return RestoreSummary(favoriteIds.size, categoryMap.size, blocked.size, remindersCount = restoredReminders,
             contactNotes = contactNoteMap.size, callNotes = callNotesCount)
