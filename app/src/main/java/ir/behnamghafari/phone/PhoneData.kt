@@ -160,7 +160,7 @@ object PhoneDataReader {
                     else -> "تماس"
                 }
                 val dateMillis = cursor.getLong(4)
-                val dateLabel = SimpleDateFormat("yyyy/MM/dd  HH:mm", Locale("fa")).format(Date(dateMillis))
+                val dateLabel = SimpleDateFormat("yyyy/MM/dd  HH:mm", Locale.getDefault()).format(Date(dateMillis))
                 val durationSeconds = cursor.getLong(5)
                 result += RecentCall(id, name, number, type, typeLabel, dateMillis, dateLabel, durationSeconds)
             }
