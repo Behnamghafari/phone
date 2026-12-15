@@ -40,7 +40,7 @@ fun BlockedNumbersDialog(
     var input by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("مدیریت شماره‌های مسدود") },
+        title = { Text(uiText("مدیریت شماره‌های مسدود")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(
@@ -49,19 +49,19 @@ fun BlockedNumbersDialog(
                 ) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
                         Text(
-                            if (screeningRoleHeld) "مسدودسازی خودکار فعال است" else "برای رد خودکار تماس‌ها، دسترسی لازم است",
+                            if (screeningRoleHeld) uiText("مسدودسازی خودکار فعال است") else uiText("برای رد خودکار تماس‌ها، دسترسی لازم است"),
                             fontSize = 13.sp,
                             color = if (screeningRoleHeld) Color(0xFF176B50) else Color(0xFF93621C)
                         )
                         Text(
-                            "فقط شماره‌هایی که خودت در این فهرست قرار می‌دهی رد می‌شوند. گزارش مزاحمت به‌تنهایی باعث مسدودسازی نمی‌شود.",
+                            uiText("فقط شماره‌هایی که خودت در این فهرست قرار می‌دهی رد می‌شوند. گزارش مزاحمت به‌تنهایی باعث مسدودسازی نمی‌شود."),
                             fontSize = 11.sp,
                             color = Color(0xFF777780),
                             modifier = Modifier.padding(top = 5.dp)
                         )
                         if (!screeningRoleHeld) {
                             TextButton(onClick = onRequestScreeningRole) {
-                                Text("فعال‌سازی مسدودسازی خودکار")
+                                Text(uiText("فعال‌سازی مسدودسازی خودکار"))
                             }
                         }
                     }
@@ -72,8 +72,8 @@ fun BlockedNumbersDialog(
                         onValueChange = { input = it },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        label = { Text("شماره تلفن") },
-                        placeholder = { Text("مثلاً 0912…") }
+                        label = { Text(uiText("شماره تلفن")) },
+                        placeholder = { Text(uiText("مثلاً 0912…")) }
                     )
                     Button(
                         onClick = {
@@ -84,11 +84,11 @@ fun BlockedNumbersDialog(
                             }
                         },
                         enabled = PhoneNumberMatcher.normalize(input).isNotBlank()
-                    ) { Text("افزودن") }
+                    ) { Text(uiText("افزودن")) }
                 }
-                Text("فهرست مسدودها · ${numbers.size}", fontSize = 12.sp, color = Color(0xFF777780))
+                Text(uiText("فهرست مسدودها · ${numbers.size}"), fontSize = 12.sp, color = Color(0xFF777780))
                 if (numbers.isEmpty()) {
-                    Text("هنوز شماره‌ای مسدود نکرده‌ای.", fontSize = 12.sp, color = Color(0xFF9999A2))
+                    Text(uiText("هنوز شماره‌ای مسدود نکرده‌ای."), fontSize = 12.sp, color = Color(0xFF9999A2))
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().height(190.dp),
@@ -101,7 +101,7 @@ fun BlockedNumbersDialog(
                             ) {
                                 Text(number, Modifier.weight(1f), fontSize = 14.sp)
                                 TextButton(onClick = { onRemove(number) }) {
-                                    Text("رفع مسدودی", color = Color(0xFFD04B4B), fontSize = 11.sp)
+                                    Text(uiText("رفع مسدودی"), color = Color(0xFFD04B4B), fontSize = 11.sp)
                                 }
                             }
                             HorizontalDivider(color = Color(0xFFF0F0F2))
@@ -110,6 +110,6 @@ fun BlockedNumbersDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(uiText("بستن")) } }
     )
 }
