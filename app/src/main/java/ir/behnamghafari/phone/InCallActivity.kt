@@ -36,7 +36,7 @@ private val callRed = Color(0xFFE34D59)
 class InCallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        useEnglishUi = resources.configuration.locales[0].language.lowercase() !in setOf("fa", "ar", "ur", "ps")
+        useEnglishUi = resources.configuration.locales[0].language.lowercase() != "fa"
         if (android.os.Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
