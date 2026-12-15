@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaPlayer
 import java.io.ByteArrayOutputStream
 import android.widget.Toast
 import kotlinx.coroutines.Dispatchers
@@ -117,6 +118,11 @@ private val phoneTranslations = mapOf(
     "پاک کردن" to "Clear",
     "نگه‌داشتن صفر برای واردکردن +" to "Long-press 0 to enter +",
     "تماس‌های اخیر" to "Recent calls",
+    "ضبط مکالمات" to "Call recordings",
+    "هنوز ضبطی برای این مخاطب وجود ندارد." to "No recordings for this contact yet.",
+    "ضبط تماس" to "Call recording",
+    "پخش" to "Play",
+    "توقف" to "Stop",
     "یادآوری‌ها" to "Reminders",
     "پشتیبان‌گیری و بازیابی" to "Backup & restore",
     "ساخت نسخه پشتیبان" to "Create backup",
@@ -674,6 +680,8 @@ private enum class CallFilter(val title: String, val type: Int?) {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers: Set<String>, screeningRoleHeld: Boolean, callReminders: List<CallReminder>, privateContactNotes: Map<Long, String>, callNotes: Map<Long, String>, onExportBackup: (String) -> Unit, onImportBackup: (String) -> Unit, onToggleSpam: (String) -> Unit, onToggleBlocked: (String) -> Unit, onAddBlocked: (String) -> Unit, onRemoveBlocked: (String) -> Unit, onRequestScreeningRole: () -> Unit, onScheduleReminder: (String, String, Long) -> Unit, onCancelReminder: (Long) -> Unit, onSaveContactNote: (Long, String) -> Unit, onSaveCallNote: (Long, String) -> Unit, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
+    val context = LocalContext.current
+    val recordingRevision = CallRecordingManager.revision
     var tab by remember { mutableStateOf(PhoneTab.KEYPAD) }
     var number by remember { mutableStateOf("") }
     var contactQuery by remember { mutableStateOf("") }
@@ -877,6 +885,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                 ContactDetails(
                     contact = currentContact,
                     calls = data.calls.filter { call -> currentContact.numbers.any { PhoneNumberMatcher.normalize(it) == PhoneNumberMatcher.normalize(call.number) } }.sortedByDescending { it.dateMillis },
+                    recordings = remember(currentContact.id, recordingRevision) { CallRecordingManager.recordingsFor(context, currentContact.numbers) },
                     blockedNumbers = blockedNumbers,
                     onToggleBlocked = onToggleBlocked,
                     onCall = onDial,
@@ -1391,6 +1400,7 @@ private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> 
 private fun ContactDetails(
     contact: PhoneContact,
     calls: List<RecentCall>,
+    recordings: List<CallRecording>,
     blockedNumbers: Set<String>,
     onToggleBlocked: (String) -> Unit,
     privateNote: String,
@@ -1687,7 +1697,69 @@ private fun ContactDetails(
                 }
             }
         }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(uiText("ضبط مکالمات"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
+                Spacer(Modifier.weight(1f))
+                Text(recordings.size.toString(), fontSize = 11.sp, color = Color(0xFF9CA5B1))
+            }
+            if (recordings.isEmpty()) {
+                Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(18.dp)) {
+                    Text(uiText("هنوز ضبطی برای این مخاطب وجود ندارد."), Modifier.fillMaxWidth().padding(16.dp),
+                        color = Color(0xFF9CA5B1), fontSize = 12.sp, textAlign = TextAlign.Center)
+                }
+            } else {
+                Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                        recordings.forEachIndexed { index, recording ->
+                            if (index > 0) HorizontalDivider(color = Color(0xFF3B424B))
+                            CallRecordingRow(recording)
+                        }
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun CallRecordingRow(recording: CallRecording) {
+    val context = LocalContext.current
+    var playing by remember(recording.id) { mutableStateOf(false) }
+    var player by remember(recording.id) { mutableStateOf<MediaPlayer?>(null) }
+    DisposableEffect(recording.id) {
+        onDispose { runCatching { player?.release() }; player = null }
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(java.text.SimpleDateFormat("yyyy/MM/dd  HH:mm", java.util.Locale.getDefault()).format(java.util.Date(recording.createdAt)).toEnglishDigits(),
+                color = Color(0xFFE4E8EE), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(formatCallDuration(recording.durationMillis / 1000L), color = Color(0xFF9CA5B1), fontSize = 11.sp)
+        }
+        IconButton(onClick = {
+            if (playing) {
+                player?.pause()
+                playing = false
+            } else {
+                runCatching {
+                    val media = MediaPlayer()
+                    media.setDataSource(CallRecordingManager.fileFor(context, recording).absolutePath)
+                    media.setOnCompletionListener {
+                        playing = false
+                        player = null
+                        it.release()
+                    }
+                    media.prepare()
+                    media.start()
+                    player = media
+                    playing = true
+                }
+            }
+        }) {
+            Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                uiText(if (playing) "توقف" else "پخش"), tint = Color(0xFF79D49A))
+        }
     }
 }
 
