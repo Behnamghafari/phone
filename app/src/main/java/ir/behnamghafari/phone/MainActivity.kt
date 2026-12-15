@@ -187,7 +187,7 @@ internal fun uiText(value: String): String = if (useEnglishUi) {
         .fold(value) { result, entry -> result.replace(entry.key, entry.value) }
 } else value
 
-private fun String.toEnglishDigits(): String = buildString {
+internal fun String.toEnglishDigits(): String = buildString {
     this@toEnglishDigits.forEach { digit ->
         append(when (digit) {
             '۰' -> '0'; '۱' -> '1'; '۲' -> '2'; '۳' -> '3'; '۴' -> '4'
@@ -521,10 +521,10 @@ class MainActivity : ComponentActivity() {
 
 private enum class PhoneTab { KEYPAD, RECENTS, CONTACTS }
 private enum class CallFilter(val title: String, val type: Int?) {
-    ALL(uiText("همه"), null),
-    MISSED(uiText("از دست‌رفته"), android.provider.CallLog.Calls.MISSED_TYPE),
-    INCOMING(uiText("ورودی"), android.provider.CallLog.Calls.INCOMING_TYPE),
-    OUTGOING(uiText("خروجی"), android.provider.CallLog.Calls.OUTGOING_TYPE)
+    ALL("همه", null),
+    MISSED("از دست‌رفته", android.provider.CallLog.Calls.MISSED_TYPE),
+    INCOMING("ورودی", android.provider.CallLog.Calls.INCOMING_TYPE),
+    OUTGOING("خروجی", android.provider.CallLog.Calls.OUTGOING_TYPE)
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -819,7 +819,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Column(Modifier.weight(1f)) {
                                                     Text(old.typeLabel, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                                    Text(old.dateLabel, fontSize = 11.sp, color = Color(0xFF85858E))
+                                                    Text(old.dateLabel.toEnglishDigits(), fontSize = 11.sp, color = Color(0xFF85858E))
                                                 }
                                                 TextButton(onClick = { noteTarget = PhoneNoteTarget(false, old.id, old.typeLabel + " · " + old.dateLabel, callNotes[old.id].orEmpty()) }, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) { Text(uiText("یادداشت"), fontSize = 10.sp) }
                                                 IconButton(onClick = { onDial(old.number) }) { Icon(Icons.Default.Call, uiText("تماس مجدد"), tint = Color(0xFF20A66A)) }
@@ -1291,7 +1291,7 @@ private fun ContactDetails(
                                 Spacer(Modifier.width(11.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(call.typeLabel, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF292930))
-                                    Text(call.dateLabel, fontSize = 11.sp, color = Color(0xFF898992))
+                                    Text(call.dateLabel.toEnglishDigits(), fontSize = 11.sp, color = Color(0xFF898992))
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     if (call.durationSeconds > 0) {
