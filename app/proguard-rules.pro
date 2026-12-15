@@ -1,0 +1,1 @@
+# Phone app ProGuard rules.
