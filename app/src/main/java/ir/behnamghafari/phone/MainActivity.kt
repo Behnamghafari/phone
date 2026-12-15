@@ -874,6 +874,10 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     call = currentCall,
                     contact = data.contacts.firstOrNull { contact -> contact.numbers.any { PhoneNumberMatcher.normalize(it) == PhoneNumberMatcher.normalize(currentCall.number) } },
+                    recordings = remember(currentCall.number, recordingRevision) {
+                        val matched = data.contacts.firstOrNull { contact -> contact.numbers.any { PhoneNumberMatcher.normalize(it) == PhoneNumberMatcher.normalize(currentCall.number) } }
+                        CallRecordingManager.recordingsFor(context, matched?.numbers ?: listOf(currentCall.number))
+                    },
                     note = callNotes[currentCall.id].orEmpty(),
                     contactCalls = data.calls.filter { PhoneNumberMatcher.normalize(it.number) == PhoneNumberMatcher.normalize(currentCall.number) }.sortedByDescending { it.dateMillis },
                     isBlocked = PhoneNumberMatcher.normalize(currentCall.number) in blockedNumbers,
@@ -1773,6 +1777,7 @@ private fun CallDetails(
     modifier: Modifier = Modifier,
     call: RecentCall,
     contact: PhoneContact?,
+    recordings: List<CallRecording>,
     note: String,
     contactCalls: List<RecentCall>,
     isBlocked: Boolean,
@@ -1869,6 +1874,28 @@ private fun CallDetails(
                                 Spacer(Modifier.width(10.dp))
                                 TextButton(onClick = { onCall(item.number) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(uiText("تماس"), fontSize = 11.sp) }
                             }
+                        }
+                    }
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(uiText("ضبط مکالمات"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
+                Spacer(Modifier.weight(1f))
+                Text(recordings.size.toString(), fontSize = 11.sp, color = Color(0xFF9CA5B1))
+            }
+            if (recordings.isEmpty()) {
+                Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(18.dp)) {
+                    Text(uiText("هنوز ضبطی برای این مخاطب وجود ندارد."), Modifier.fillMaxWidth().padding(16.dp),
+                        color = Color(0xFF9CA5B1), fontSize = 12.sp, textAlign = TextAlign.Center)
+                }
+            } else {
+                Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                        recordings.forEachIndexed { index, recording ->
+                            if (index > 0) HorizontalDivider(color = Color(0xFF3B424B))
+                            CallRecordingRow(recording)
                         }
                     }
                 }
