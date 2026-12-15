@@ -12,10 +12,10 @@ import androidx.compose.ui.unit.sp
 import java.util.Calendar
 
 enum class CallStatsPeriod(val label: String) {
-    TODAY(uiText("امروز")),
-    WEEK(uiText("این هفته")),
-    MONTH(uiText("این ماه")),
-    ALL(uiText("همه"))
+    TODAY("امروز"),
+    WEEK("این هفته"),
+    MONTH("این ماه"),
+    ALL("همه")
 }
 
 data class CallStatsContact(
@@ -166,7 +166,7 @@ fun CallStatisticsPanel(
                 androidx.compose.material3.FilterChip(
                     selected = period == item,
                     onClick = { onPeriodChange(item) },
-                    label = { androidx.compose.material3.Text(item.label, fontSize = 10.sp) },
+                    label = { androidx.compose.material3.Text(uiText(item.label), fontSize = 10.sp) },
                     modifier = Modifier.weight(1f)
                 )
             }
