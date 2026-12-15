@@ -65,6 +65,8 @@ class MainActivity : ComponentActivity() {
         private set
     private var contactCategories: Map<Long, Set<String>> = emptyMap()
     private var spamNumbers by mutableStateOf(SpamNumberStore.read(this))
+    private var blockedNumbers by mutableStateOf(BlockedNumberStore.read(this))
+    private var screeningRoleHeld by mutableStateOf(false)
     private var callReminders by mutableStateOf(emptyList<CallReminder>())
     private var privateContactNotes by mutableStateOf(emptyMap<Long, String>())
     private var callNotes by mutableStateOf(emptyMap<Long, String>())
@@ -75,6 +77,7 @@ class MainActivity : ComponentActivity() {
         if (granted) pendingWriteAction?.invoke()
         pendingWriteAction = null
     }
+    private val screeningRoleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refreshBlockingState() }
     private val dialerRoleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         requestPhonePermissions()
         refreshPhoneData()
@@ -88,13 +91,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF176B50), background = Color(0xFFF6F7F8), surface = Color.White)) {
-                    PhoneHome(phoneData, spamNumbers, callReminders, privateContactNotes, callNotes, ::toggleSpamNumber, ::scheduleCallReminder, ::cancelCallReminder, ::savePrivateContactNote, ::saveCallNote, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
+                    PhoneHome(phoneData, spamNumbers, blockedNumbers, screeningRoleHeld, callReminders, privateContactNotes, callNotes, ::toggleSpamNumber, ::toggleBlockedNumber, ::requestCallScreeningRole, ::scheduleCallReminder, ::cancelCallReminder, ::savePrivateContactNote, ::saveCallNote, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
                 }
             }
         }
     }
 
-    override fun onResume() { super.onResume(); refreshPhoneData(); callReminders = CallReminderStore.read(this); loadNotes() }
+    override fun onResume() { super.onResume(); refreshPhoneData(); callReminders = CallReminderStore.read(this); loadNotes(); refreshBlockingState() }
 
     private fun loadNotes() {
         privateContactNotes = CallNotesStore.readContactNotes(this)
@@ -255,6 +258,32 @@ class MainActivity : ComponentActivity() {
         callReminders = CallReminderStore.read(this)
     }
 
+    private fun refreshBlockingState() {
+        blockedNumbers = BlockedNumberStore.read(this)
+        screeningRoleHeld = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val manager = getSystemService(Context.ROLE_SERVICE) as RoleManager
+            manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) && manager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
+        } else false
+    }
+
+    private fun requestCallScreeningRole() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val manager = getSystemService(Context.ROLE_SERVICE) as RoleManager
+            if (manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) && !manager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
+                screeningRoleLauncher.launch(manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
+            }
+        } else {
+            Toast.makeText(this, "مسدودسازی خودکار به نسخه جدیدتر اندروید نیاز دارد.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun toggleBlockedNumber(number: String) {
+        val normalized = PhoneNumberMatcher.normalize(number)
+        if (normalized.isBlank()) return
+        blockedNumbers = BlockedNumberStore.toggle(this, normalized)
+        Toast.makeText(this, if (normalized in blockedNumbers) "شماره به فهرست مسدودها اضافه شد" else "مسدودسازی شماره لغو شد", Toast.LENGTH_SHORT).show()
+    }
+
     private fun toggleSpamNumber(number: String) {
         val normalized = PhoneNumberMatcher.normalize(number)
         if (normalized.isBlank()) return
@@ -264,6 +293,7 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshPhoneData() {
         spamNumbers = SpamNumberStore.read(this)
+        refreshBlockingState()
         loadNotes()
         favoriteIds = getSharedPreferences("phone_local", Context.MODE_PRIVATE)
             .getStringSet("favorite_contact_ids", emptySet()).orEmpty()
@@ -308,7 +338,7 @@ private enum class CallFilter(val title: String, val type: Int?) {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: List<CallReminder>, privateContactNotes: Map<Long, String>, callNotes: Map<Long, String>, onToggleSpam: (String) -> Unit, onScheduleReminder: (String, String, Long) -> Unit, onCancelReminder: (Long) -> Unit, onSaveContactNote: (Long, String) -> Unit, onSaveCallNote: (Long, String) -> Unit, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
+private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers: Set<String>, screeningRoleHeld: Boolean, callReminders: List<CallReminder>, privateContactNotes: Map<Long, String>, callNotes: Map<Long, String>, onToggleSpam: (String) -> Unit, onToggleBlocked: (String) -> Unit, onRequestScreeningRole: () -> Unit, onScheduleReminder: (String, String, Long) -> Unit, onCancelReminder: (Long) -> Unit, onSaveContactNote: (Long, String) -> Unit, onSaveCallNote: (Long, String) -> Unit, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
     var tab by remember { mutableStateOf(PhoneTab.KEYPAD) }
     var number by remember { mutableStateOf("") }
     var contactQuery by remember { mutableStateOf("") }
@@ -326,6 +356,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: 
     var showDuplicates by remember { mutableStateOf(false) }
     var reminderTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showReminders by remember { mutableStateOf(false) }
+    var showBlockedNumbers by remember { mutableStateOf(false) }
     var noteTarget by remember { mutableStateOf<PhoneNoteTarget?>(null) }
 
     val matches = remember(data.contacts, number) {
@@ -428,6 +459,8 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: 
                 ContactDetails(
                     contact = currentContact,
                     calls = data.calls.filter { call -> currentContact.numbers.any { PhoneNumberMatcher.normalize(it) == PhoneNumberMatcher.normalize(call.number) } }.take(5),
+                    blockedNumbers = blockedNumbers,
+                    onToggleBlocked = onToggleBlocked,
                     onCall = onDial,
                     onSms = onSms,
                     onWhatsApp = onWhatsApp,
@@ -498,6 +531,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: 
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("تماس‌های اخیر", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { showBlockedNumbers = true }) { Text("مسدودها · ${blockedNumbers.size}", fontSize = 12.sp, color = Color(0xFFD04B4B)) }
                         TextButton(onClick = { showReminders = true }) { Text(if (callReminders.isEmpty()) "یادآوری‌ها" else "یادآوری‌ها · " + callReminders.size, fontSize = 12.sp) }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -534,6 +568,9 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: 
                                             }
                                             TextButton(onClick = { noteTarget = PhoneNoteTarget(false, latest.id, latest.typeLabel + " · " + latest.dateLabel, callNotes[latest.id].orEmpty()) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
                                                 Text(if (callNotes[latest.id].isNullOrBlank()) "یادداشت" else "ویرایش یادداشت", fontSize = 10.sp, color = Color(0xFF176B50))
+                                            }
+                                            TextButton(onClick = { onToggleBlocked(latest.number) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                                                Text(if (PhoneNumberMatcher.normalize(latest.number) in blockedNumbers) "رفع مسدودی" else "مسدود", fontSize = 10.sp, color = Color(0xFFD04B4B))
                                             }
                                             TextButton(onClick = { onToggleSpam(latest.number) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
                                                 Text(if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) "لغو گزارش" else "گزارش مزاحم", fontSize = 10.sp, color = if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) Color(0xFF777780) else Color(0xFFD64545))
@@ -695,6 +732,16 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: 
             }
         )
     }
+    if (showBlockedNumbers) {
+        BlockedNumbersDialog(
+            numbers = blockedNumbers,
+            screeningRoleHeld = screeningRoleHeld,
+            onRequestScreeningRole = onRequestScreeningRole,
+            onAdd = onToggleBlocked,
+            onRemove = onToggleBlocked,
+            onDismiss = { showBlockedNumbers = false }
+        )
+    }
     if (showReminders) {
         CallReminderListDialog(
             reminders = callReminders,
@@ -731,6 +778,8 @@ private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> 
 private fun ContactDetails(
     contact: PhoneContact,
     calls: List<RecentCall>,
+    blockedNumbers: Set<String>,
+    onToggleBlocked: (String) -> Unit,
     privateNote: String,
     callNotes: Map<Long, String>,
     onEditPrivateNote: () -> Unit,
@@ -812,6 +861,9 @@ private fun ContactDetails(
                     ) {
                         Text("ویرایش")
                     }
+                }
+                TextButton(onClick = { onToggleBlocked(selectedNumber) }) {
+                    Text(if (PhoneNumberMatcher.normalize(selectedNumber) in blockedNumbers) "رفع مسدودی این شماره" else "مسدود کردن این شماره", color = Color(0xFFD04B4B), fontSize = 12.sp)
                 }
                 TextButton(onClick = onDelete) {
                     Text("حذف مخاطب", color = Color(0xFFC64B4B), fontSize = 12.sp)
