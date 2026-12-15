@@ -176,6 +176,7 @@ class MainActivity : ComponentActivity() {
                 ContactWriter.delete(contentResolver, contactId)
                 favoriteIds = favoriteIds - contactId
                 getSharedPreferences("phone_local", Context.MODE_PRIVATE).edit()
+                    .remove("contact_categories_$contactId")
                     .putStringSet("favorite_contact_ids", favoriteIds.map { it.toString() }.toSet()).apply()
                 refreshPhoneData()
             }
@@ -189,6 +190,11 @@ class MainActivity : ComponentActivity() {
                 ContactWriter.merge(contentResolver, firstId, secondId)
                 val updated = favoriteIds.toMutableSet()
                 if (updated.remove(secondId)) updated.add(firstId)
+                val prefs = getSharedPreferences("phone_local", Context.MODE_PRIVATE)
+                val mergedCategories = (prefs.getStringSet("contact_categories_$firstId", emptySet()).orEmpty() +
+                    prefs.getStringSet("contact_categories_$secondId", emptySet()).orEmpty()).toSet()
+                prefs.edit().remove("contact_categories_$secondId")
+                    .putStringSet("contact_categories_$firstId", mergedCategories).apply()
                 favoriteIds = updated
                 getSharedPreferences("phone_local", Context.MODE_PRIVATE).edit()
                     .putStringSet("favorite_contact_ids", updated.map { it.toString() }.toSet()).apply()
@@ -250,7 +256,7 @@ private enum class CallFilter(val title: String, val type: Int?) {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
+private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
     var tab by remember { mutableStateOf(PhoneTab.KEYPAD) }
     var number by remember { mutableStateOf("") }
     var contactQuery by remember { mutableStateOf("") }
