@@ -264,6 +264,7 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
     var expandedGroup by remember { mutableStateOf<String?>(null) }
     var selectedContact by remember { mutableStateOf<PhoneContact?>(null) }
     var showFavoritesOnly by remember { mutableStateOf(false) }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
     var editorContact by remember { mutableStateOf<PhoneContact?>(null) }
     var editorOpen by remember { mutableStateOf(false) }
     var deleteConfirmation by remember { mutableStateOf<PhoneContact?>(null) }
@@ -277,8 +278,27 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
         data.contacts.filter { contact -> contact.numbers.any { (counts[PhoneNumberMatcher.normalize(it)] ?: 0) > 0 } }
             .sortedByDescending { contact -> contact.numbers.sumOf { counts[PhoneNumberMatcher.normalize(it)] ?: 0 } }.take(4)
     }
-    val contacts = remember(data.contacts, contactQuery) {
-        if (contactQuery.isBlank()) data.contacts else data.contacts.filter { PhoneNumberMatcher.matches(it.name, it.numbers.joinToString(" "), contactQuery) }
+    val availableCategories = remember(data.contacts) {
+        data.contacts.flatMap { it.categories }.distinct().sorted()
+    }
+    val contacts = remember(data.contacts, contactQuery, selectedCategory) {
+        val terms = contactQuery.trim().split(Regex("\\s+")).filter(String::isNotBlank)
+        data.contacts.filter { contact ->
+            val searchable = buildList {
+                add(contact.name)
+                addAll(contact.numbers)
+                addAll(contact.emails)
+                add(contact.company)
+                add(contact.jobTitle)
+                add(contact.address)
+                add(contact.note)
+                addAll(contact.categories)
+            }.joinToString(" ")
+            val matchesQuery = terms.all { term ->
+                PhoneNumberMatcher.matches(searchable, searchable, term)
+            }
+            matchesQuery && (selectedCategory == null || contact.categories.any { it.equals(selectedCategory, ignoreCase = true) })
+        }
     }
     val groups = remember(data.calls, filter) {
         data.calls.filter { filter.type == null || it.type == filter.type }
@@ -445,12 +465,56 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
                         Text("${data.contacts.count { it.isFavorite }} مورد", color = Color(0xFF85858E), fontSize = 11.sp)
                     }
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(contactQuery, { contactQuery = it }, Modifier.fillMaxWidth(), singleLine = true,
-                        placeholder = { Text("جست‌وجوی نام یا شماره") }, leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(16.dp))
-                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        contactQuery, { contactQuery = it },
+                        Modifier.fillMaxWidth(), singleLine = true,
+                        placeholder = { Text("نام، شماره، ایمیل، شرکت، شغل، آدرس یا یادداشت") },
+                        leadingIcon = { Icon(Icons.Default.Search, null) },
+                        trailingIcon = {
+                            if (contactQuery.isNotEmpty()) IconButton(onClick = { contactQuery = "" }) {
+                                Icon(Icons.Default.Backspace, "پاک کردن جست‌وجو")
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    if (availableCategories.isNotEmpty()) {
+                        Spacer(Modifier.height(7.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(
+                                selected = selectedCategory == null,
+                                onClick = { selectedCategory = null },
+                                label = { Text("همه برچسب‌ها", fontSize = 11.sp) }
+                            )
+                            availableCategories.take(5).forEach { category ->
+                                FilterChip(
+                                    selected = selectedCategory == category,
+                                    onClick = { selectedCategory = if (selectedCategory == category) null else category },
+                                    label = { Text(category, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(7.dp))
+                    val visibleContacts = contacts.filter { !showFavoritesOnly || it.isFavorite }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (contactQuery.isBlank() && selectedCategory == null) "فهرست مخاطبین" else "نتایج جست‌وجو",
+                            fontSize = 11.sp, color = Color(0xFF85858E)
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text("${visibleContacts.size} مخاطب", fontSize = 11.sp, color = Color(0xFF85858E))
+                    }
+                    Spacer(Modifier.height(5.dp))
                     if (!data.canReadContacts) PermissionEmpty("برای دیدن دفترچه تلفن، دسترسی مخاطبین را فعال کنید.", onRequestPermissions)
-                    else if (contacts.none { !showFavoritesOnly || it.isFavorite }) EmptySection(if (showFavoritesOnly) "مخاطب محبوبی نداری" else "مخاطبی پیدا نشد", if (showFavoritesOnly) "با ستاره‌دار کردن مخاطبین، آن‌ها را اینجا نگه دار." else "نام یا شماره دیگری را جست‌وجو کنید.")
-                    else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(contacts.filter { !showFavoritesOnly || it.isFavorite }, key = { it.id }) { ContactRow(it, onOpen = { selectedContact = it }, onCall = { onDial(it.number) }, onToggleFavorite = { onToggleFavorite(it.id) }) } }
+                    else if (visibleContacts.isEmpty()) EmptySection(
+                        if (showFavoritesOnly) "مخاطب محبوبی نداری" else "مخاطبی پیدا نشد",
+                        if (showFavoritesOnly) "با ستاره‌دار کردن مخاطبین، آن‌ها را اینجا نگه دار." else "عبارت جست‌وجو یا دسته‌بندی دیگری را امتحان کن."
+                    )
+                    else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(visibleContacts, key = { it.id }) {
+                            ContactRow(it, onOpen = { selectedContact = it }, onCall = { onDial(it.number) }, onToggleFavorite = { onToggleFavorite(it.id) })
+                        }
+                    }
                 }
             }
         }
