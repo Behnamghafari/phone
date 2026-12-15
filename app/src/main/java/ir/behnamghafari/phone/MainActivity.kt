@@ -298,7 +298,16 @@ private val phoneTranslations = mapOf(
     "شماره‌های مسدود" to "Blocked numbers",
     "خانه" to "Home",
     "پیشنهادها" to "Suggested",
-    "موبایل" to "Mobile"
+    "موبایل" to "Mobile",
+    "کل تماس‌ها" to "Total calls",
+    "موفق" to "Successful",
+    "ناموفق" to "Unsuccessful",
+    "دریافتی" to "Incoming",
+    "ارسالی" to "Outgoing",
+    "مدت مکالمه" to "Talk time",
+    "پاسخ‌داده‌شده" to "Answered",
+    "تماس‌های مخاطب" to "Contact calls",
+    "نمایش همه تماس‌ها" to "Show all calls"
 )
 
 internal fun uiText(value: String): String = if (useEnglishUi) {
@@ -388,7 +397,7 @@ class MainActivity : ComponentActivity() {
         callReminders = CallReminderStore.read(this)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides if (useEnglishUi) LayoutDirection.Ltr else LayoutDirection.Rtl) {
-                MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF315FCB), onPrimary = Color.White, secondary = Color(0xFF607DBA), background = Color(0xFFF4F6FA), surface = Color.White, surfaceVariant = Color(0xFFEDF1F8))) {
+                MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF315FCB), onPrimary = Color(0xFF262C33), secondary = Color(0xFF607DBA), background = Color(0xFF1D2228), surface = Color(0xFF262C33), surfaceVariant = Color(0xFF303740))) {
                     PhoneHome(phoneData, spamNumbers, blockedNumbers, screeningRoleHeld, callReminders, privateContactNotes, callNotes, ::exportBackup, ::importBackup, ::toggleSpamNumber, ::toggleBlockedNumber, ::addBlockedNumber, ::removeBlockedNumber, ::requestCallScreeningRole, ::scheduleCallReminder, ::cancelCallReminder, ::savePrivateContactNote, ::saveCallNote, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
                 }
             }
@@ -758,23 +767,23 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
     }
 
     Scaffold(
-        containerColor = if (tab == PhoneTab.KEYPAD && selectedContact == null && selectedCall == null) Color(0xFF1D2228) else Color(0xFFF4F6FA),
+        containerColor = if (tab == PhoneTab.KEYPAD && selectedContact == null && selectedCall == null) Color(0xFF1D2228) else Color(0xFF1D2228),
         bottomBar = {
-            if (tab == PhoneTab.KEYPAD && selectedContact == null && selectedCall == null) {
-                NavigationBar(containerColor = Color(0xFF171C22), contentColor = Color(0xFFD8DDE5)) {
-                    NavigationBarItem(false, { tab = PhoneTab.RECENTS; selectedContact = null; selectedCall = null },
-                        icon = { Icon(Icons.Default.History, null) }, label = { Text(uiText("خانه")) },
-                        colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFFE6EDF7), selectedTextColor = Color(0xFFE6EDF7), indicatorColor = Color(0xFF3B4B5D), unselectedIconColor = Color(0xFFBBC3CE), unselectedTextColor = Color(0xFFBBC3CE)))
-                    NavigationBarItem(true, { tab = PhoneTab.KEYPAD; selectedContact = null; selectedCall = null },
-                        icon = { Icon(Icons.Default.Call, null) }, label = { Text(uiText("شماره‌گیر")) },
-                        colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFFE6EDF7), selectedTextColor = Color(0xFFE6EDF7), indicatorColor = Color(0xFF3B4B5D), unselectedIconColor = Color(0xFFBBC3CE), unselectedTextColor = Color(0xFFBBC3CE)))
-                }
-            } else {
-                NavigationBar(containerColor = Color.White) {
-                    NavigationBarItem(tab == PhoneTab.KEYPAD, { tab = PhoneTab.KEYPAD; selectedContact = null; selectedCall = null }, icon = { Icon(Icons.Default.Call, null) }, label = { Text(uiText("شماره‌گیر")) })
-                    NavigationBarItem(tab == PhoneTab.RECENTS, { tab = PhoneTab.RECENTS; selectedContact = null; selectedCall = null }, icon = { Icon(Icons.Default.History, null) }, label = { Text(uiText("تماس‌ها")) })
-                    NavigationBarItem(tab == PhoneTab.CONTACTS, { tab = PhoneTab.CONTACTS; selectedContact = null; selectedCall = null }, icon = { Icon(Icons.Default.Contacts, null) }, label = { Text(uiText("مخاطبین")) })
-                }
+            NavigationBar(containerColor = Color(0xFF171C22), contentColor = Color(0xFFD8DDE5)) {
+                val navColors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = Color(0xFFE6EDF7), selectedTextColor = Color(0xFFE6EDF7),
+                    indicatorColor = Color(0xFF3B4B5D), unselectedIconColor = Color(0xFFBBC3CE),
+                    unselectedTextColor = Color(0xFFBBC3CE)
+                )
+                NavigationBarItem(tab == PhoneTab.RECENTS && selectedContact == null && selectedCall == null,
+                    { tab = PhoneTab.RECENTS; selectedContact = null; selectedCall = null },
+                    icon = { Icon(Icons.Default.History, null) }, label = { Text(uiText("خانه")) }, colors = navColors)
+                NavigationBarItem(tab == PhoneTab.KEYPAD && selectedContact == null && selectedCall == null,
+                    { tab = PhoneTab.KEYPAD; selectedContact = null; selectedCall = null },
+                    icon = { Icon(Icons.Default.Call, null) }, label = { Text(uiText("شماره‌گیر")) }, colors = navColors)
+                NavigationBarItem(tab == PhoneTab.CONTACTS || selectedContact != null,
+                    { tab = PhoneTab.CONTACTS; selectedContact = null; selectedCall = null },
+                    icon = { Icon(Icons.Default.Contacts, null) }, label = { Text(uiText("مخاطبین")) }, colors = navColors)
             }
         }
     ) { padding ->
@@ -790,26 +799,26 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         selectedCall?.let { it.name ?: it.number.toEnglishDigits().ifBlank { uiText("شماره ناشناس") } } ?: selectedContact?.name ?: uiText("تلفن"),
                         fontSize = 26.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF17171B),
+                        color = Color(0xFFE4E8EE),
                         maxLines = 1
                     )
                     if (selectedContact == null && selectedCall == null) {
                         Text(
                             if (tab == PhoneTab.KEYPAD) uiText("تماس سریع و آسان") else if (tab == PhoneTab.RECENTS) uiText("تماس‌های اخیر") else uiText("دفترچه تلفن"),
                             fontSize = 11.sp,
-                            color = Color(0xFF92929A)
+                            color = Color(0xFF9CA5B1)
                         )
                     }
                 }
-                Surface(shape = CircleShape, color = Color.White, onClick = {
+                Surface(shape = CircleShape, color = Color(0xFF262C33), onClick = {
                     if (selectedCall != null) selectedCall = null else if (selectedContact != null) selectedContact = null else { tab = PhoneTab.CONTACTS; contactQuery = "" }
                 }) {
-                    Icon(if (selectedCall != null || selectedContact != null) Icons.Default.ArrowBack else Icons.Default.Search, uiText("جست‌وجو"), Modifier.padding(11.dp), tint = Color(0xFF45454D))
+                    Icon(if (selectedCall != null || selectedContact != null) Icons.Default.ArrowBack else Icons.Default.Search, uiText("جست‌وجو"), Modifier.padding(11.dp), tint = Color(0xFFB7BEC8))
                 }
                 Spacer(Modifier.width(7.dp))
                 Box {
-                    Surface(shape = CircleShape, color = Color.White, onClick = { topMenuExpanded = true }) {
-                        Icon(Icons.Default.MoreVert, uiText("منو"), Modifier.padding(11.dp), tint = Color(0xFF45454D))
+                    Surface(shape = CircleShape, color = Color(0xFF262C33), onClick = { topMenuExpanded = true }) {
+                        Icon(Icons.Default.MoreVert, uiText("منو"), Modifier.padding(11.dp), tint = Color(0xFFB7BEC8))
                     }
                     DropdownMenu(expanded = topMenuExpanded, onDismissRequest = { topMenuExpanded = false }) {
                         DropdownMenuItem(text = { Text(uiText("به‌روزرسانی")) }, onClick = { topMenuExpanded = false; onRefresh() })
@@ -823,7 +832,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
             Spacer(Modifier.height(12.dp))
             }
             if (!(tab == PhoneTab.KEYPAD && selectedContact == null && selectedCall == null) && (!data.canReadContacts || !data.canReadCalls)) {
-                Surface(color = Color(0xFFEAF2EE), shape = RoundedCornerShape(16.dp)) {
+                Surface(color = Color(0xFF303F3A), shape = RoundedCornerShape(16.dp)) {
                     Row(Modifier.fillMaxWidth().clickable(onClick = onRequestPermissions).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(uiText("برای نمایش مخاطبین و تماس‌ها، دسترسی‌های لازم را فعال کنید."), Modifier.weight(1f), fontSize = 12.sp)
                         Text(uiText("فعال‌سازی"), color = Color(0xFF176B50), fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -850,7 +859,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                 val currentContact = selectedContact!!
                 ContactDetails(
                     contact = currentContact,
-                    calls = data.calls.filter { call -> currentContact.numbers.any { PhoneNumberMatcher.normalize(it) == PhoneNumberMatcher.normalize(call.number) } }.take(5),
+                    calls = data.calls.filter { call -> currentContact.numbers.any { PhoneNumberMatcher.normalize(it) == PhoneNumberMatcher.normalize(call.number) } }.sortedByDescending { it.dateMillis },
                     blockedNumbers = blockedNumbers,
                     onToggleBlocked = onToggleBlocked,
                     onCall = onDial,
@@ -882,7 +891,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 val avatarColors = listOf(Color(0xFF9C075C), Color(0xFF854000), Color(0xFF006B79), Color(0xFF6550A5))
                                                 Box(Modifier.size(52.dp).background(avatarColors[contact.name.hashCode().ushr(1) % avatarColors.size], CircleShape), contentAlignment = Alignment.Center) {
-                                                    Text(contact.name.firstOrNull()?.toString() ?: "?", color = Color.White, fontSize = 25.sp)
+                                                    Text(contact.name.firstOrNull()?.toString() ?: "?", color = Color(0xFF262C33), fontSize = 25.sp)
                                                 }
                                                 Spacer(Modifier.width(15.dp))
                                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -981,7 +990,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                             val key = entry.first
                             val calls = entry.second
                             val latest = calls.first()
-                            Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                            Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(16.dp)) {
                                 Column {
                                     val recentContact = data.contacts.firstOrNull { contact ->
                                         contact.numbers.any { PhoneNumberMatcher.normalize(it) == PhoneNumberMatcher.normalize(latest.number) }
@@ -999,15 +1008,15 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                             Text(
                                                 latest.name ?: latest.number.toEnglishDigits().ifBlank { uiText("شماره ناشناس") },
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = Color(0xFF222229),
+                                                color = Color(0xFFE4E8EE),
                                                 maxLines = 1
                                             )
                                             Text(
                                                 uiText(latest.typeLabel) + "  •  " + latest.dateLabel.toEnglishDigits() +
                                                     if (calls.size > 1) "  •  " + calls.size + uiText(" تماس") else "",
-                                                color = Color(0xFF85858E), fontSize = 11.sp, maxLines = 1
+                                                color = Color(0xFF9CA5B1), fontSize = 11.sp, maxLines = 1
                                             )
-                                            if (latest.name != null) Text(latest.number.toEnglishDigits(), color = Color(0xFF85858E), fontSize = 11.sp)
+                                            if (latest.name != null) Text(latest.number.toEnglishDigits(), color = Color(0xFF9CA5B1), fontSize = 11.sp)
                                             if (PhoneNumberMatcher.normalize(latest.number) in blockedNumbers) {
                                                 Text(uiText("شماره در فهرست مسدودهاست"), color = Color(0xFFD04B4B), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                             }
@@ -1020,7 +1029,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                         }
                                         Box {
                                             IconButton(onClick = { actionsExpanded = true }) {
-                                                Icon(Icons.Default.MoreVert, uiText("منو"), tint = Color(0xFF777780))
+                                                Icon(Icons.Default.MoreVert, uiText("منو"), tint = Color(0xFFB7BEC8))
                                             }
                                             DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
                                                 DropdownMenuItem(
@@ -1043,12 +1052,12 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                         }
                                     }
                                     if (expandedGroup == key && calls.size > 1) {
-                                        HorizontalDivider(color = Color(0xFFF0F0F2))
+                                        HorizontalDivider(color = Color(0xFF3B424B))
                                         calls.drop(1).forEach { old ->
                                             Row(Modifier.fillMaxWidth().clickable { selectedCall = old }.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Column(Modifier.weight(1f)) {
                                                     Text(uiText(old.typeLabel), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                                    Text(old.dateLabel.toEnglishDigits(), fontSize = 11.sp, color = Color(0xFF85858E))
+                                                    Text(old.dateLabel.toEnglishDigits(), fontSize = 11.sp, color = Color(0xFF9CA5B1))
                                                 }
                                                 TextButton(onClick = { noteTarget = PhoneNoteTarget(false, old.id, old.typeLabel + " · " + old.dateLabel, callNotes[old.id].orEmpty()) }, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) { Text(uiText("یادداشت"), fontSize = 10.sp) }
                                                 IconButton(onClick = { onDial(old.number) }) { Icon(Icons.Default.Call, uiText("تماس مجدد"), tint = Color(0xFF20A66A)) }
@@ -1136,10 +1145,10 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             if (contactQuery.isBlank() && selectedCategory == null && contactFilter == "all") uiText("فهرست مخاطبین") else uiText("نتایج مخاطبین"),
-                            fontSize = 11.sp, color = Color(0xFF85858E)
+                            fontSize = 11.sp, color = Color(0xFF9CA5B1)
                         )
                         Spacer(Modifier.weight(1f))
-                        Text(uiText("${visibleContacts.size} مخاطب"), fontSize = 11.sp, color = Color(0xFF85858E))
+                        Text(uiText("${visibleContacts.size} مخاطب"), fontSize = 11.sp, color = Color(0xFF9CA5B1))
                     }
                     Spacer(Modifier.height(5.dp))
                     if (!data.canReadContacts) PermissionEmpty(uiText("برای دیدن دفترچه تلفن، دسترسی مخاطبین را فعال کنید."), onRequestPermissions)
@@ -1256,7 +1265,7 @@ private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> 
     Row(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(Color.White)
+            .background(Color(0xFF262C33))
             .clickable(onClick = onOpen)
             .padding(horizontal = 13.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1264,13 +1273,13 @@ private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> 
         ContactAvatar(contact.photoUri, contact.name, 48)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(contact.name, fontWeight = FontWeight.SemiBold, color = Color(0xFF222229), maxLines = 1)
+            Text(contact.name, fontWeight = FontWeight.SemiBold, color = Color(0xFFE4E8EE), maxLines = 1)
             val secondary = contact.company.ifBlank { contact.jobTitle }.ifBlank {
                 contact.number.toEnglishDigits().ifBlank { uiText("شماره‌ای ثبت نشده") }
             }
-            Text(secondary, color = Color(0xFF85858E), fontSize = 11.sp, maxLines = 1)
+            Text(secondary, color = Color(0xFF9CA5B1), fontSize = 11.sp, maxLines = 1)
             if (contact.number.isNotBlank() && secondary != contact.number) {
-                Text(contact.number.toEnglishDigits(), color = Color(0xFF85858E), fontSize = 11.sp, maxLines = 1)
+                Text(contact.number.toEnglishDigits(), color = Color(0xFF9CA5B1), fontSize = 11.sp, maxLines = 1)
             }
         }
         IconButton(onClick = onToggleFavorite) {
@@ -1282,7 +1291,7 @@ private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> 
         }
         Box(
             Modifier.size(40.dp).background(
-                if (contact.number.isNotBlank()) Color(0xFFEAF5EF) else Color(0xFFF2F2F4),
+                if (contact.number.isNotBlank()) Color(0xFF303F3A) else Color(0xFF303740),
                 CircleShape
             ).clickable(enabled = contact.number.isNotBlank(), onClick = onCall),
             contentAlignment = Alignment.Center
@@ -1315,13 +1324,19 @@ private fun ContactDetails(
     onDelete: () -> Unit
 ) {
     var selectedNumber by remember(contact.id) { mutableStateOf(contact.number) }
+    val totalCalls = calls.size
+    val successfulCalls = calls.count { it.durationSeconds > 0 && (it.type == android.provider.CallLog.Calls.INCOMING_TYPE || it.type == android.provider.CallLog.Calls.OUTGOING_TYPE) }
+    val unsuccessfulCalls = totalCalls - successfulCalls
+    val incomingCalls = calls.count { it.type == android.provider.CallLog.Calls.INCOMING_TYPE }
+    val outgoingCalls = calls.count { it.type == android.provider.CallLog.Calls.OUTGOING_TYPE }
+    val totalTalkSeconds = calls.filter { it.durationSeconds > 0 }.sumOf { it.durationSeconds }
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = Color.White,
+            color = Color(0xFF262C33),
             shape = RoundedCornerShape(28.dp),
             shadowElevation = 1.dp
         ) {
@@ -1334,7 +1349,7 @@ private fun ContactDetails(
                     Surface(
                         modifier = Modifier.align(Alignment.BottomEnd),
                         shape = CircleShape,
-                        color = Color(0xFFEAF5EF)
+                        color = Color(0xFF303F3A)
                     ) {
                         Icon(
                             Icons.Default.Contacts, null,
@@ -1348,14 +1363,14 @@ private fun ContactDetails(
                     contact.name,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF17171B),
+                    color = Color(0xFFE4E8EE),
                     textAlign = TextAlign.Center
                 )
                 Text(
                     if (contact.numbers.size == 1) uiText("مخاطب شخصی") else uiText("${contact.numbers.size} شماره ثبت‌شده"),
                     Modifier.padding(top = 4.dp),
                     fontSize = 12.sp,
-                    color = Color(0xFF8A8A93)
+                    color = Color(0xFF9CA5B1)
                 )
                 Spacer(Modifier.height(14.dp))
                 Row(
@@ -1366,7 +1381,7 @@ private fun ContactDetails(
                         onClick = onToggleFavorite,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = if (contact.isFavorite) Color(0xFFFFF4D9) else Color(0xFFF2F4F3)
+                            containerColor = if (contact.isFavorite) Color(0xFF4A4030) else Color(0xFF303740)
                         )
                     ) {
                         Icon(
@@ -1394,7 +1409,26 @@ private fun ContactDetails(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(uiText("راه‌های ارتباطی"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+            Text(uiText("خلاصه تماس‌ها"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
+            Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ContactMetric(uiText("کل تماس‌ها"), totalCalls.toString(), Modifier.weight(1f), Color(0xFF9FC7FF))
+                        ContactMetric(uiText("موفق"), successfulCalls.toString(), Modifier.weight(1f), Color(0xFF59BC79))
+                        ContactMetric(uiText("ناموفق"), unsuccessfulCalls.toString(), Modifier.weight(1f), Color(0xFFFF8585))
+                    }
+                    HorizontalDivider(color = Color(0xFF3B424B))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ContactMetric(uiText("دریافتی"), incomingCalls.toString(), Modifier.weight(1f), Color(0xFF9FC7FF))
+                        ContactMetric(uiText("ارسالی"), outgoingCalls.toString(), Modifier.weight(1f), Color(0xFFC5A8FF))
+                        ContactMetric(uiText("مدت مکالمه"), formatCallDuration(totalTalkSeconds), Modifier.weight(1f), Color(0xFF59BC79))
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(uiText("راه‌های ارتباطی"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
             if (contact.numbers.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     DetailAction(uiText("تماس"), "☎", Modifier.weight(1f)) { onCall(selectedNumber) }
@@ -1403,25 +1437,25 @@ private fun ContactDetails(
                     DetailAction(uiText("تلگرام"), "➤", Modifier.weight(1f)) { onTelegram(selectedNumber) }
                 }
             } else {
-                Text(uiText("برای این مخاطب هنوز شماره‌ای ثبت نشده است."), color = Color(0xFF8A8A93), fontSize = 12.sp)
+                Text(uiText("برای این مخاطب هنوز شماره‌ای ثبت نشده است."), color = Color(0xFF9CA5B1), fontSize = 12.sp)
             }
         }
 
         if (contact.numbers.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(uiText("شماره‌های تلفن"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+                    Text(uiText("شماره‌های تلفن"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
                     Spacer(Modifier.weight(1f))
-                    Text(uiText("${contact.numbers.size} شماره"), fontSize = 11.sp, color = Color(0xFF8A8A93))
+                    Text(uiText("${contact.numbers.size} شماره"), fontSize = 11.sp, color = Color(0xFF9CA5B1))
                 }
-                Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
+                Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp)) {
                         contact.numbers.forEachIndexed { index, phone ->
-                            if (index > 0) HorizontalDivider(color = Color(0xFFF0F1F2))
+                            if (index > 0) HorizontalDivider(color = Color(0xFF3B424B))
                             Row(
                                 Modifier.fillMaxWidth()
                                     .background(
-                                        if (selectedNumber == phone) Color(0xFFF0F7F3) else Color.Transparent,
+                                        if (selectedNumber == phone) Color(0xFF303F3A) else Color.Transparent,
                                         RoundedCornerShape(13.dp)
                                     )
                                     .clickable { selectedNumber = phone }
@@ -1432,17 +1466,17 @@ private fun ContactDetails(
                                     Text(
                                         if (index == 0) uiText("شماره اصلی") else uiText("شماره ${index + 1}"),
                                         fontSize = 10.sp,
-                                        color = Color(0xFF8A8A93)
+                                        color = Color(0xFF9CA5B1)
                                     )
                                     Text(
                                         phone,
                                         fontSize = 15.sp,
                                         fontWeight = if (selectedNumber == phone) FontWeight.Bold else FontWeight.Medium,
-                                        color = Color(0xFF24242B)
+                                        color = Color(0xFFE4E8EE)
                                     )
                                 }
                                 if (selectedNumber == phone) {
-                                    Surface(shape = CircleShape, color = Color(0xFFDDF0E5)) {
+                                    Surface(shape = CircleShape, color = Color(0xFF3B5148)) {
                                         Icon(Icons.Default.Star, null, Modifier.padding(7.dp).size(15.dp), tint = Color(0xFF176B50))
                                     }
                                 }
@@ -1459,17 +1493,17 @@ private fun ContactDetails(
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(uiText("یادداشت خصوصی"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
-                    Text(uiText("فقط در همین برنامه ذخیره می‌شود"), fontSize = 11.sp, color = Color(0xFF8A8A93))
+                    Text(uiText("یادداشت خصوصی"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
+                    Text(uiText("فقط در همین برنامه ذخیره می‌شود"), fontSize = 11.sp, color = Color(0xFF9CA5B1))
                 }
                 TextButton(onClick = onEditPrivateNote) { Text(if (privateNote.isBlank()) uiText("افزودن") else uiText("ویرایش")) }
             }
-            Surface(color = Color.White, shape = RoundedCornerShape(18.dp)) {
+            Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(18.dp)) {
                 Text(
                     privateNote.ifBlank { uiText("برای این مخاطب هنوز یادداشت خصوصی ثبت نشده است.") },
                     Modifier.fillMaxWidth().padding(15.dp),
                     fontSize = 13.sp,
-                    color = if (privateNote.isBlank()) Color(0xFF9999A2) else Color(0xFF282830)
+                    color = if (privateNote.isBlank()) Color(0xFF9CA5B1) else Color(0xFFE4E8EE)
                 )
             }
         }
@@ -1483,20 +1517,20 @@ private fun ContactDetails(
         ).filter { it.second.isNotBlank() }
         if (profileFields.isNotEmpty() || contact.categories.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(uiText("اطلاعات بیشتر"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
-                Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
+                Text(uiText("اطلاعات بیشتر"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
+                Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         profileFields.forEach { (label, value) ->
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(label, fontSize = 11.sp, color = Color(0xFF8A8A93))
-                                Text(value, fontSize = 14.sp, color = Color(0xFF282830))
+                                Text(label, fontSize = 11.sp, color = Color(0xFF9CA5B1))
+                                Text(value, fontSize = 14.sp, color = Color(0xFFE4E8EE))
                             }
                         }
                         if (contact.categories.isNotEmpty()) {
-                            Text(uiText("دسته‌بندی"), fontSize = 11.sp, color = Color(0xFF8A8A93))
+                            Text(uiText("دسته‌بندی"), fontSize = 11.sp, color = Color(0xFF9CA5B1))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 contact.categories.forEach { category ->
-                                    Surface(color = Color(0xFFEAF5EF), shape = RoundedCornerShape(30.dp)) {
+                                    Surface(color = Color(0xFF303F3A), shape = RoundedCornerShape(30.dp)) {
                                         Text(category, Modifier.padding(horizontal = 11.dp, vertical = 6.dp), fontSize = 11.sp, color = Color(0xFF176B50))
                                     }
                                 }
@@ -1509,32 +1543,32 @@ private fun ContactDetails(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(uiText("تاریخچه ارتباط"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+                Text(uiText("تاریخچه ارتباط"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
                 Spacer(Modifier.weight(1f))
-                Text(uiText("۵ مورد اخیر"), fontSize = 11.sp, color = Color(0xFF8A8A93))
+                Text(uiText("${calls.size} تماس"), fontSize = 11.sp, color = Color(0xFF9CA5B1))
             }
             if (calls.isEmpty()) {
-                Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
+                Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(20.dp)) {
                     Text(
                         uiText("هنوز تماسی با این مخاطب ثبت نشده است."),
                         Modifier.fillMaxWidth().padding(18.dp),
-                        color = Color(0xFF8A8A93),
+                        color = Color(0xFF9CA5B1),
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center
                     )
                 }
             } else {
-                Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
+                Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
-                        calls.forEachIndexed { index, call ->
-                            if (index > 0) HorizontalDivider(color = Color(0xFFF0F1F2))
+                        calls.take(5).forEachIndexed { index, call ->
+                            if (index > 0) HorizontalDivider(color = Color(0xFF3B424B))
                             Row(
                                 Modifier.fillMaxWidth().padding(vertical = 13.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
                                     Modifier.size(38.dp).background(
-                                        if (call.type == android.provider.CallLog.Calls.MISSED_TYPE) Color(0xFFFFEEEE) else Color(0xFFEAF5EF),
+                                        if (call.type == android.provider.CallLog.Calls.MISSED_TYPE) Color(0xFF4A3034) else Color(0xFF303F3A),
                                         CircleShape
                                     ),
                                     contentAlignment = Alignment.Center
@@ -1547,15 +1581,15 @@ private fun ContactDetails(
                                 }
                                 Spacer(Modifier.width(11.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(uiText(call.typeLabel), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF292930))
-                                    Text(call.dateLabel.toEnglishDigits(), fontSize = 11.sp, color = Color(0xFF898992))
+                                    Text(uiText(call.typeLabel), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE4E8EE))
+                                    Text(call.dateLabel.toEnglishDigits(), fontSize = 11.sp, color = Color(0xFF9CA5B1))
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     if (call.durationSeconds > 0) {
                                         Text(
                                         "${call.durationSeconds / 60}:${(call.durationSeconds % 60).toString().padStart(2, '0')}",
                                         fontSize = 12.sp,
-                                        color = Color(0xFF777780)
+                                        color = Color(0xFFB7BEC8)
                                         )
                                     }
                                     TextButton(onClick = { onEditCallNote(call) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
@@ -1601,13 +1635,13 @@ private fun CallDetails(
     }
     Column(modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(26.dp)) {
+        Surface(Modifier.fillMaxWidth(), color = Color(0xFF262C33), shape = RoundedCornerShape(26.dp)) {
             Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 ContactAvatar(contact?.photoUri, displayName, 88)
                 Spacer(Modifier.height(12.dp))
-                Text(displayName, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+                Text(displayName, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
                 Text(call.number.toEnglishDigits(), Modifier.padding(top = 5.dp), fontSize = 17.sp,
-                    color = Color(0xFF64646E), textAlign = TextAlign.Center)
+                    color = Color(0xFFB7BEC8), textAlign = TextAlign.Center)
                 Text(status, Modifier.padding(top = 9.dp),
                     color = if (call.type == android.provider.CallLog.Calls.MISSED_TYPE) Color(0xFFD04B4B) else Color(0xFF168653),
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -1620,7 +1654,7 @@ private fun CallDetails(
                 }
             }
         }
-        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(20.dp)) {
+        Surface(Modifier.fillMaxWidth(), color = Color(0xFF262C33), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(uiText("جزئیات تماس"), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 DetailInfoRow(uiText("زمان تماس"), call.dateLabel.toEnglishDigits())
@@ -1628,27 +1662,27 @@ private fun CallDetails(
                 DetailInfoRow(uiText("وضعیت تماس"), status)
             }
         }
-        Surface(onClick = onEditNote, modifier = Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(20.dp)) {
+        Surface(onClick = onEditNote, modifier = Modifier.fillMaxWidth(), color = Color(0xFF262C33), shape = RoundedCornerShape(20.dp)) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(uiText("یادداشت این تماس"), fontWeight = FontWeight.SemiBold)
                     Text(note.ifBlank { uiText("برای این تماس یادداشتی ثبت نشده است.") },
-                        Modifier.padding(top = 5.dp), color = Color(0xFF777780), fontSize = 12.sp)
+                        Modifier.padding(top = 5.dp), color = Color(0xFFB7BEC8), fontSize = 12.sp)
                 }
                 TextButton(onClick = onEditNote) { Text(if (note.isBlank()) uiText("افزودن") else uiText("ویرایش")) }
             }
         }
-        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(20.dp)) {
+        Surface(Modifier.fillMaxWidth(), color = Color(0xFF262C33), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                 TextButton(onClick = onReminder, modifier = Modifier.fillMaxWidth()) {
                     Text(uiText("یادآوری"), modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
                 }
-                HorizontalDivider(color = Color(0xFFF0F1F2))
+                HorizontalDivider(color = Color(0xFF3B424B))
                 TextButton(onClick = onToggleBlocked, modifier = Modifier.fillMaxWidth()) {
                     Text(if (isBlocked) uiText("رفع مسدودی") else uiText("مسدود"), modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Start, color = Color(0xFFD04B4B))
                 }
-                HorizontalDivider(color = Color(0xFFF0F1F2))
+                HorizontalDivider(color = Color(0xFF3B424B))
                 TextButton(onClick = onToggleSpam, modifier = Modifier.fillMaxWidth()) {
                     Text(if (isSpam) uiText("لغو گزارش") else uiText("گزارش مزاحم"), modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Start, color = Color(0xFFD04B4B))
@@ -1659,17 +1693,25 @@ private fun CallDetails(
 }
 
 @Composable
+private fun ContactMetric(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = Color(0xFFE4E8EE)) {
+    Column(modifier.background(Color(0xFF303740), RoundedCornerShape(14.dp)).padding(horizontal = 8.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = valueColor, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = Color(0xFFB7BEC8), fontSize = 10.sp, maxLines = 1)
+    }
+}
+
+@Composable
 private fun DetailInfoRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 12.sp, color = Color(0xFF85858E))
-        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF292930))
+        Text(label, fontSize = 12.sp, color = Color(0xFF9CA5B1))
+        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFFE4E8EE))
     }
 }
 
 @Composable
 private fun DetailAction(title: String, symbol: String, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(52.dp).background(Color(0xFFE7F1EC), CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(52.dp).background(Color(0xFF303F3A), CircleShape), contentAlignment = Alignment.Center) {
             Text(symbol, color = Color(0xFF176B50), fontSize = 21.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(6.dp))
@@ -1689,7 +1731,7 @@ private fun ContactAvatar(photoUri: String?, name: String, size: Int, modifier: 
         Image(bitmap!!.asImageBitmap(), contentDescription = name,
             modifier = modifier.size(size.dp).clip(CircleShape), contentScale = ContentScale.Crop)
     } else {
-        Box(modifier.size(size.dp).background(Color(0xFFE4F0E9), CircleShape), contentAlignment = Alignment.Center) {
+        Box(modifier.size(size.dp).background(Color(0xFF303F3A), CircleShape), contentAlignment = Alignment.Center) {
             Text(name.firstOrNull()?.toString() ?: uiText("؟"), fontSize = (size / 2.5).sp, fontWeight = FontWeight.Bold, color = Color(0xFF176B50))
         }
     }
@@ -1698,7 +1740,7 @@ private fun ContactAvatar(photoUri: String?, name: String, size: Int, modifier: 
 @Composable
 private fun PermissionEmpty(message: String, onRequest: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 42.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(message, textAlign = TextAlign.Center, color = Color(0xFF777780))
+        Text(message, textAlign = TextAlign.Center, color = Color(0xFFB7BEC8))
         Spacer(Modifier.height(12.dp))
         TextButton(onClick = onRequest) { Text(uiText("درخواست دسترسی")) }
     }
@@ -1709,6 +1751,6 @@ private fun EmptySection(title: String, subtitle: String) {
     Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
-        Text(subtitle, color = Color(0xFF888891), textAlign = TextAlign.Center, fontSize = 13.sp)
+        Text(subtitle, color = Color(0xFF9CA5B1), textAlign = TextAlign.Center, fontSize = 13.sp)
     }
 }
