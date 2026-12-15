@@ -1741,10 +1741,13 @@ private fun CallRecordingRow(recording: CallRecording) {
         }
         IconButton(onClick = {
             if (playing) {
-                player?.pause()
+                runCatching { player?.stop() }
+                runCatching { player?.release() }
+                player = null
                 playing = false
             } else {
                 runCatching {
+                    runCatching { player?.release() }
                     val media = MediaPlayer()
                     media.setDataSource(CallRecordingManager.fileFor(context, recording).absolutePath)
                     media.setOnCompletionListener {
