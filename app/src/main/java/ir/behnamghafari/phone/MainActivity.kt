@@ -266,7 +266,16 @@ private val phoneTranslations = mapOf(
     "\${contact.numbers.size} شماره" to "\${contact.numbers.size} numbers",
     "\${contact.numbers.size} شماره ثبت‌شده" to "\${contact.numbers.size} saved numbers",
     "شماره " to "Number ",
-    "؟" to "?"
+    "؟" to "?",
+    " ساعت و " to " hr ",
+    " دقیقه" to " min",
+    " ثانیه" to " sec",
+    " مخاطب" to " contacts",
+    " شماره" to " numbers",
+    "مسدودها · " to "Blocked · ",
+    "یادآوری‌ها · " to "Reminders · ",
+    "فیلتر مخاطب: " to "Contact filter: ",
+    " مخاطب " to " contact "
 )
 
 internal fun uiText(value: String): String = if (useEnglishUi) {
