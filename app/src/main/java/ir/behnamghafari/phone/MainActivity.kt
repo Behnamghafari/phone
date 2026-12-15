@@ -642,6 +642,21 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: 
             dismissButton = { TextButton(onClick = { deleteConfirmation = null }) { Text("انصراف") } }
         )
     }
+    reminderTarget?.let { target ->
+        CallReminderDialog(
+            number = target.first,
+            displayName = target.second,
+            onDismiss = { reminderTarget = null },
+            onSchedule = { time -> onScheduleReminder(target.first, target.second, time); reminderTarget = null }
+        )
+    }
+    if (showReminders) {
+        CallReminderListDialog(
+            reminders = callReminders,
+            onDismiss = { showReminders = false },
+            onCancel = onCancelReminder
+        )
+    }
     if (showDuplicates) {
         val pairs = remember(data.contacts) { duplicateContactPairs(data.contacts) }
         DuplicateContactsDialog(pairs, onDismiss = { showDuplicates = false }, onMerge = { a, b ->
