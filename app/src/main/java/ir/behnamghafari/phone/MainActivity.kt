@@ -815,7 +815,8 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         DropdownMenuItem(text = { Text(uiText("به‌روزرسانی")) }, onClick = { topMenuExpanded = false; onRefresh() })
                         DropdownMenuItem(text = { Text(uiText("یادآوری‌ها")) }, onClick = { topMenuExpanded = false; showReminders = true })
                         DropdownMenuItem(text = { Text(uiText("شماره‌های مسدود")) }, onClick = { topMenuExpanded = false; showBlockedNumbers = true })
-                        DropdownMenuItem(text = { Text(uiText("ساخت نسخه پشتیبان")) }, onClick = { topMenuExpanded = false; backupDialogMode = "export"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })                        DropdownMenuItem(text = { Text(uiText("بازیابی نسخه پشتیبان")) }, onClick = { topMenuExpanded = false; backupDialogMode = "import"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
+                        DropdownMenuItem(text = { Text(uiText("ساخت نسخه پشتیبان")) }, onClick = { topMenuExpanded = false; backupDialogMode = "export"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
+                        DropdownMenuItem(text = { Text(uiText("بازیابی نسخه پشتیبان")) }, onClick = { topMenuExpanded = false; backupDialogMode = "import"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
                     }
                 }
             }
@@ -869,7 +870,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                 )
             } else when (tab) {
                 PhoneTab.KEYPAD -> BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                    val panelHeight = (maxHeight * 0.60f).coerceIn(410.dp, 500.dp)
+                    val panelHeight = (maxHeight * 0.60f).coerceIn(360.dp, 500.dp)
                     val suggestions = if (number.isBlank()) frequent else matches
                     Column(Modifier.fillMaxSize()) {
                         Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 8.dp)) {
@@ -877,7 +878,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                             if (suggestions.isNotEmpty()) {
                                 LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp), contentPadding = PaddingValues(bottom = 6.dp)) {
                                     items(suggestions, key = { it.id }) { contact ->
-                                        Surface(Modifier.fillMaxWidth().height(78.dp), color = Color(0xFF262C33), shape = RoundedCornerShape(15.dp), onClick = { selectedContact = contact }) {
+                                        Surface(onClick = { selectedContact = contact }, modifier = Modifier.fillMaxWidth().height(78.dp), color = Color(0xFF262C33), shape = RoundedCornerShape(15.dp)) {
                                             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 val avatarColors = listOf(Color(0xFF9C075C), Color(0xFF854000), Color(0xFF006B79), Color(0xFF6550A5))
                                                 Box(Modifier.size(52.dp).background(avatarColors[contact.name.hashCode().ushr(1) % avatarColors.size], CircleShape), contentAlignment = Alignment.Center) {
