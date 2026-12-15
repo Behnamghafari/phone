@@ -158,7 +158,7 @@ class MainActivity : ComponentActivity() {
         ByteArrayOutputStream().use { output ->
             bitmap.compress(Bitmap.CompressFormat.JPEG, 86, output)
             if (bitmap !== source) bitmap.recycle()
-            if (source !== bitmap) source.recycle()
+            source.recycle()
             output.toByteArray()
         }
     }.getOrNull()
