@@ -12,10 +12,10 @@ import androidx.compose.ui.unit.sp
 import java.util.Calendar
 
 enum class CallStatsPeriod(val label: String) {
-    TODAY("امروز"),
-    WEEK("این هفته"),
-    MONTH("این ماه"),
-    ALL("همه")
+    TODAY(uiText("امروز")),
+    WEEK(uiText("این هفته")),
+    MONTH(uiText("این ماه")),
+    ALL(uiText("همه"))
 }
 
 data class CallStatsContact(
@@ -118,9 +118,9 @@ fun formatCallDuration(seconds: Long): String {
     val hours = safe / 3600
     val minutes = (safe % 3600) / 60
     return when {
-        hours > 0 -> "${hours} ساعت و ${minutes} دقیقه"
-        minutes > 0 -> "${minutes} دقیقه"
-        else -> "${safe} ثانیه"
+        hours > 0 -> uiText("${hours} ساعت و ${minutes} دقیقه")
+        minutes > 0 -> uiText("${minutes} دقیقه")
+        else -> uiText("${safe} ثانیه")
     }
 }
 
@@ -144,18 +144,18 @@ fun CallStatisticsPanel(
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
             androidx.compose.material3.Text(
-                "خلاصه تماس‌ها",
+                uiText("خلاصه تماس‌ها"),
                 fontSize = 15.sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
             )
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             androidx.compose.material3.Text(
-                "${stats.answered} پاسخ‌داده‌شده",
+                uiText("${stats.answered} پاسخ‌داده‌شده"),
                 fontSize = 10.sp,
                 color = Color(0xFF777780)
             )
             androidx.compose.material3.TextButton(onClick = { detailsExpanded = !detailsExpanded }) {
-                androidx.compose.material3.Text(if (detailsExpanded) "جزئیات کمتر" else "جزئیات بیشتر", fontSize = 10.sp)
+                androidx.compose.material3.Text(if (detailsExpanded) uiText("جزئیات کمتر") else uiText("جزئیات بیشتر"), fontSize = 10.sp)
             }
         }
         androidx.compose.foundation.layout.Row(
@@ -175,10 +175,10 @@ fun CallStatisticsPanel(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(7.dp)
         ) {
-            StatTile("کل تماس‌ها", stats.total.toString(), Color(0xFF176B50), Modifier.weight(1f), onShowAll)
-            StatTile("ورودی", stats.incoming.toString(), Color(0xFF2878C8), Modifier.weight(1f), onShowIncoming)
-            StatTile("خروجی", stats.outgoing.toString(), Color(0xFF7B61B5), Modifier.weight(1f), onShowOutgoing)
-            StatTile("ازدست‌رفته", stats.missed.toString(), Color(0xFFD04B4B), Modifier.weight(1f), onShowMissed)
+            StatTile(uiText("کل تماس‌ها"), stats.total.toString(), Color(0xFF176B50), Modifier.weight(1f), onShowAll)
+            StatTile(uiText("ورودی"), stats.incoming.toString(), Color(0xFF2878C8), Modifier.weight(1f), onShowIncoming)
+            StatTile(uiText("خروجی"), stats.outgoing.toString(), Color(0xFF7B61B5), Modifier.weight(1f), onShowOutgoing)
+            StatTile(uiText("ازدست‌رفته"), stats.missed.toString(), Color(0xFFD04B4B), Modifier.weight(1f), onShowMissed)
         }
         if (detailsExpanded) {
         androidx.compose.foundation.layout.Row(
@@ -191,7 +191,7 @@ fun CallStatisticsPanel(
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp)
             ) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(10.dp)) {
-                    androidx.compose.material3.Text("مدت مکالمه", fontSize = 10.sp, color = Color(0xFF85858E))
+                    androidx.compose.material3.Text(uiText("مدت مکالمه"), fontSize = 10.sp, color = Color(0xFF85858E))
                     androidx.compose.material3.Text(formatCallDuration(stats.durationSeconds), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 }
             }
@@ -201,7 +201,7 @@ fun CallStatisticsPanel(
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp)
             ) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(10.dp)) {
-                    androidx.compose.material3.Text("میانگین هر تماس پاسخ‌داده‌شده", fontSize = 10.sp, color = Color(0xFF85858E))
+                    androidx.compose.material3.Text(uiText("میانگین هر تماس پاسخ‌داده‌شده"), fontSize = 10.sp, color = Color(0xFF85858E))
                     androidx.compose.material3.Text(formatCallDuration(stats.averageDurationSeconds), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 }
             }
@@ -211,7 +211,7 @@ fun CallStatisticsPanel(
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp)
             ) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(10.dp)) {
-                    androidx.compose.material3.Text("ساعت پرتردد", fontSize = 10.sp, color = Color(0xFF85858E))
+                    androidx.compose.material3.Text(uiText("ساعت پرتردد"), fontSize = 10.sp, color = Color(0xFF85858E))
                     androidx.compose.material3.Text(stats.busiestHour?.let { "${it.toString().padStart(2, '0')}:00" } ?: "—", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 }
             }
@@ -225,7 +225,7 @@ fun CallStatisticsPanel(
                     Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 7.dp),
                     verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)
                 ) {
-                    androidx.compose.material3.Text("پرتکرارترین مخاطبین", fontSize = 11.sp, color = Color(0xFF85858E))
+                    androidx.compose.material3.Text(uiText("پرتکرارترین مخاطبین"), fontSize = 11.sp, color = Color(0xFF85858E))
                     stats.frequentContacts.forEachIndexed { index, contact ->
                         androidx.compose.foundation.layout.Row(
                             modifier = Modifier.fillMaxWidth()
@@ -236,7 +236,7 @@ fun CallStatisticsPanel(
                             androidx.compose.material3.Text("${index + 1}", fontSize = 11.sp, color = Color(0xFF176B50))
                             androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
                             androidx.compose.material3.Text(contact.name, Modifier.weight(1f), fontSize = 12.sp, maxLines = 1)
-                            androidx.compose.material3.Text("${contact.count} تماس", fontSize = 10.sp, color = Color(0xFF85858E))
+                            androidx.compose.material3.Text(uiText("${contact.count} تماس"), fontSize = 10.sp, color = Color(0xFF85858E))
                         }
                     }
                 }
