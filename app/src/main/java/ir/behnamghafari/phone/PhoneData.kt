@@ -7,7 +7,14 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-data class PhoneContact(val id: Long, val name: String, val number: String)
+data class PhoneContact(
+    val id: Long,
+    val name: String,
+    val number: String,
+    val numbers: List<String> = listOf(number),
+    val photoUri: String? = null,
+    val isFavorite: Boolean = false
+)
 data class RecentCall(
     val id: Long,
     val name: String?,
@@ -26,12 +33,14 @@ data class PhoneData(
 )
 
 object PhoneDataReader {
-    fun readContacts(resolver: ContentResolver): List<PhoneContact> = runCatching {
-        val result = mutableListOf<PhoneContact>()
+    fun readContacts(resolver: ContentResolver, favoriteIds: Set<Long> = emptySet()): List<PhoneContact> = runCatching {
+        data class ContactParts(val id: Long, val name: String, val number: String, val photo: String?)
+        val rows = mutableListOf<ContactParts>()
         val projection = arrayOf(
-            ContactsContract.CommonDataKinds.Phone._ID,
+            ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-            ContactsContract.CommonDataKinds.Phone.NUMBER
+            ContactsContract.CommonDataKinds.Phone.NUMBER,
+            ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI
         )
         resolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, null, null,
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE LOCALIZED ASC")?.use { cursor ->
@@ -39,10 +48,14 @@ object PhoneDataReader {
                 val id = cursor.getLong(0)
                 val name = cursor.getString(1).orEmpty().ifBlank { "بدون نام" }
                 val number = cursor.getString(2).orEmpty()
-                if (number.isNotBlank()) result += PhoneContact(id, name, number)
+                if (number.isNotBlank()) rows += ContactParts(id, name, number, cursor.getString(3))
             }
         }
-        result.distinctBy { PhoneNumberMatcher.normalize(it.number) }
+        rows.groupBy { it.id }.map { (_, items) ->
+            val first = items.first()
+            val numbers = items.map { it.number }.distinctBy { PhoneNumberMatcher.normalize(it) }
+            PhoneContact(first.id, first.name, numbers.first(), numbers, first.photo, favoriteIds.contains(first.id))
+        }
     }.getOrDefault(emptyList())
 
     fun readCalls(resolver: ContentResolver): List<RecentCall> = runCatching {

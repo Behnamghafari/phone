@@ -5,6 +5,9 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.telecom.TelecomManager
 import android.net.Uri
 import android.os.Build
@@ -12,7 +15,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -27,13 +32,19 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -43,6 +54,7 @@ import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
     var phoneData by mutableStateOf(PhoneData())
+    private var favoriteIds: Set<Long> = emptySet()
         private set
     private val permissionsLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshPhoneData() }
     private val dialerRoleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -57,7 +69,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF176B50), background = Color(0xFFF6F7F8), surface = Color.White)) {
-                    PhoneHome(phoneData, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram)
+                    PhoneHome(phoneData, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite)
                 }
             }
         }
@@ -106,11 +118,22 @@ class MainActivity : ComponentActivity() {
         if (needed.isNotEmpty()) permissionsLauncher.launch(needed.toTypedArray())
     }
 
+    private fun toggleFavorite(contactId: Long) {
+        val updated = favoriteIds.toMutableSet().apply { if (!add(contactId)) remove(contactId) }
+        favoriteIds = updated
+        getSharedPreferences("phone_local", Context.MODE_PRIVATE).edit()
+            .putStringSet("favorite_contact_ids", updated.map { it.toString() }.toSet()).apply()
+        refreshPhoneData()
+    }
+
     private fun refreshPhoneData() {
+        favoriteIds = getSharedPreferences("phone_local", Context.MODE_PRIVATE)
+            .getStringSet("favorite_contact_ids", emptySet()).orEmpty()
+            .mapNotNull { it.toLongOrNull() }.toSet()
         val contactsAllowed = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
         val callsAllowed = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
         phoneData = PhoneData(
-            contacts = if (contactsAllowed) PhoneDataReader.readContacts(contentResolver) else emptyList(),
+            contacts = if (contactsAllowed) PhoneDataReader.readContacts(contentResolver, favoriteIds) else emptyList(),
             calls = if (callsAllowed) PhoneDataReader.readCalls(contentResolver) else emptyList(),
             canReadContacts = contactsAllowed, canReadCalls = callsAllowed
         )
@@ -142,24 +165,25 @@ private enum class CallFilter(val title: String, val type: Int?) {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit) {
+private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit) {
     var tab by remember { mutableStateOf(PhoneTab.KEYPAD) }
     var number by remember { mutableStateOf("") }
     var contactQuery by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(CallFilter.ALL) }
     var expandedGroup by remember { mutableStateOf<String?>(null) }
     var selectedContact by remember { mutableStateOf<PhoneContact?>(null) }
+    var showFavoritesOnly by remember { mutableStateOf(false) }
 
     val matches = remember(data.contacts, number) {
-        if (number.isBlank()) emptyList() else data.contacts.filter { PhoneNumberMatcher.matches(it.name, it.number, number) }.take(5)
+        if (number.isBlank()) emptyList() else data.contacts.filter { PhoneNumberMatcher.matches(it.name, it.numbers.joinToString(" "), number) }.take(5)
     }
     val frequent = remember(data.contacts, data.calls) {
         val counts = data.calls.groupingBy { PhoneNumberMatcher.normalize(it.number) }.eachCount()
-        data.contacts.filter { (counts[PhoneNumberMatcher.normalize(it.number)] ?: 0) > 0 }
-            .sortedByDescending { counts[PhoneNumberMatcher.normalize(it.number)] ?: 0 }.take(4)
+        data.contacts.filter { contact -> contact.numbers.any { (counts[PhoneNumberMatcher.normalize(it)] ?: 0) > 0 } }
+            .sortedByDescending { contact -> contact.numbers.sumOf { counts[PhoneNumberMatcher.normalize(it)] ?: 0 } }.take(4)
     }
     val contacts = remember(data.contacts, contactQuery) {
-        if (contactQuery.isBlank()) data.contacts else data.contacts.filter { PhoneNumberMatcher.matches(it.name, it.number, contactQuery) }
+        if (contactQuery.isBlank()) data.contacts else data.contacts.filter { PhoneNumberMatcher.matches(it.name, it.numbers.joinToString(" "), contactQuery) }
     }
     val groups = remember(data.calls, filter) {
         data.calls.filter { filter.type == null || it.type == filter.type }
@@ -202,11 +226,15 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
                 val currentContact = selectedContact!!
                 ContactDetails(
                     contact = currentContact,
-                    calls = data.calls.filter { PhoneNumberMatcher.normalize(it.number) == PhoneNumberMatcher.normalize(currentContact.number) }.take(5),
-                    onCall = { onDial(currentContact.number) },
-                    onSms = { onSms(currentContact.number) },
-                    onWhatsApp = { onWhatsApp(currentContact.number) },
-                    onTelegram = { onTelegram(currentContact.number) }
+                    calls = data.calls.filter { call -> currentContact.numbers.any { PhoneNumberMatcher.normalize(it) == PhoneNumberMatcher.normalize(call.number) } }.take(5),
+                    onCall = onDial,
+                    onSms = onSms,
+                    onWhatsApp = onWhatsApp,
+                    onTelegram = onTelegram,
+                    onToggleFavorite = {
+                        onToggleFavorite(currentContact.id)
+                        selectedContact = currentContact.copy(isFavorite = !currentContact.isFavorite)
+                    }
                 )
             } else when (tab) {
                 PhoneTab.KEYPAD -> Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -221,14 +249,14 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
                         }
                         Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp)) {
-                                frequent.forEach { ContactRow(it, onOpen = { selectedContact = it }, onCall = { onDial(it.number) }) }
+                                frequent.forEach { ContactRow(it, onOpen = { selectedContact = it }, onCall = { onDial(it.number) }, onToggleFavorite = { onToggleFavorite(it.id) }) }
                             }
                         }
                         Spacer(Modifier.height(7.dp))
                     } else if (matches.isNotEmpty()) {
                         Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp)) {
-                                matches.forEach { ContactRow(it, onOpen = { selectedContact = it }, onCall = { onDial(it.number) }) }
+                                matches.forEach { ContactRow(it, onOpen = { selectedContact = it }, onCall = { onDial(it.number) }, onToggleFavorite = { onToggleFavorite(it.id) }) }
                             }
                         }
                         Spacer(Modifier.height(7.dp))
@@ -307,12 +335,20 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
                 PhoneTab.CONTACTS -> {
                     Text("مخاطبین", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        FilterChip(selected = !showFavoritesOnly, onClick = { showFavoritesOnly = false }, label = { Text("همه") })
+                        Spacer(Modifier.width(8.dp))
+                        FilterChip(selected = showFavoritesOnly, onClick = { showFavoritesOnly = true }, label = { Text("علاقه‌مندی‌ها") })
+                        Spacer(Modifier.weight(1f))
+                        Text("${data.contacts.count { it.isFavorite }} مورد", color = Color(0xFF85858E), fontSize = 11.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(contactQuery, { contactQuery = it }, Modifier.fillMaxWidth(), singleLine = true,
                         placeholder = { Text("جست‌وجوی نام یا شماره") }, leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(16.dp))
                     Spacer(Modifier.height(8.dp))
                     if (!data.canReadContacts) PermissionEmpty("برای دیدن دفترچه تلفن، دسترسی مخاطبین را فعال کنید.", onRequestPermissions)
-                    else if (contacts.isEmpty()) EmptySection("مخاطبی پیدا نشد", "نام یا شماره دیگری را جست‌وجو کنید.")
-                    else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(contacts, key = { it.id }) { ContactRow(it, onOpen = { selectedContact = it }, onCall = { onDial(it.number) }) } }
+                    else if (contacts.none { !showFavoritesOnly || it.isFavorite }) EmptySection(if (showFavoritesOnly) "مخاطب محبوبی نداری" else "مخاطبی پیدا نشد", if (showFavoritesOnly) "با ستاره‌دار کردن مخاطبین، آن‌ها را اینجا نگه دار." else "نام یا شماره دیگری را جست‌وجو کنید.")
+                    else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(contacts.filter { !showFavoritesOnly || it.isFavorite }, key = { it.id }) { ContactRow(it, onOpen = { selectedContact = it }, onCall = { onDial(it.number) }, onToggleFavorite = { onToggleFavorite(it.id) }) } }
                 }
             }
         }
@@ -320,15 +356,16 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
 }
 
 @Composable
-private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> Unit) {
+private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> Unit, onToggleFavorite: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).background(Color(0xFFE7F1EC), CircleShape), contentAlignment = Alignment.Center) {
-            Text(contact.name.firstOrNull()?.toString() ?: "؟", color = Color(0xFF176B50), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        }
+        ContactAvatar(contact.photoUri, contact.name, 44)
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f)) {
             Text(contact.name, fontWeight = FontWeight.SemiBold, color = Color(0xFF222229))
             Text(contact.number, color = Color(0xFF85858E), fontSize = 12.sp)
+        }
+        IconButton(onClick = onToggleFavorite) {
+            Icon(if (contact.isFavorite) Icons.Default.Star else Icons.Default.StarBorder, "علاقه‌مندی", tint = if (contact.isFavorite) Color(0xFFE3A329) else Color(0xFF9A9AA2))
         }
         IconButton(onClick = onCall) { Icon(Icons.Default.Call, "تماس", tint = Color(0xFF20A66A)) }
     }
@@ -338,34 +375,47 @@ private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> 
 private fun ContactDetails(
     contact: PhoneContact,
     calls: List<RecentCall>,
-    onCall: () -> Unit,
-    onSms: () -> Unit,
-    onWhatsApp: () -> Unit,
-    onTelegram: () -> Unit
+    onCall: (String) -> Unit,
+    onSms: (String) -> Unit,
+    onWhatsApp: (String) -> Unit,
+    onTelegram: (String) -> Unit,
+    onToggleFavorite: () -> Unit
 ) {
+    var selectedNumber by remember(contact.id) { mutableStateOf(contact.number) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Spacer(Modifier.height(20.dp))
-        Box(Modifier.align(Alignment.CenterHorizontally).size(92.dp).background(Color(0xFFE4F0E9), CircleShape), contentAlignment = Alignment.Center) {
-            Text(contact.name.firstOrNull()?.toString() ?: "؟", fontSize = 38.sp, fontWeight = FontWeight.Bold, color = Color(0xFF176B50))
-        }
+        ContactAvatar(contact.photoUri, contact.name, 104, Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(12.dp))
         Text(contact.name, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        Text(contact.number, Modifier.fillMaxWidth().padding(top = 5.dp), textAlign = TextAlign.Center, color = Color(0xFF777780), fontSize = 16.sp)
-        Spacer(Modifier.height(22.dp))
+        Text(contact.numbers.joinToString("  •  "), Modifier.fillMaxWidth().padding(top = 5.dp), textAlign = TextAlign.Center, color = Color(0xFF777780), fontSize = 14.sp)
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = onToggleFavorite) {
+            Icon(if (contact.isFavorite) Icons.Default.Star else Icons.Default.StarBorder, null,
+                tint = if (contact.isFavorite) Color(0xFFE3A329) else Color(0xFF888891))
+            Spacer(Modifier.width(6.dp))
+            Text(if (contact.isFavorite) "حذف از علاقه‌مندی‌ها" else "افزودن به علاقه‌مندی‌ها")
+        }
+        Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            DetailAction("تماس", "☎", Modifier.weight(1f), onCall)
-            DetailAction("پیامک", "✉", Modifier.weight(1f), onSms)
-            DetailAction("WhatsApp", "W", Modifier.weight(1f), onWhatsApp)
-            DetailAction("Telegram", "➤", Modifier.weight(1f), onTelegram)
+            DetailAction("تماس", "☎", Modifier.weight(1f)) { onCall(selectedNumber) }
+            DetailAction("پیامک", "✉", Modifier.weight(1f)) { onSms(selectedNumber) }
+            DetailAction("WhatsApp", "W", Modifier.weight(1f)) { onWhatsApp(selectedNumber) }
+            DetailAction("Telegram", "➤", Modifier.weight(1f)) { onTelegram(selectedNumber) }
         }
         Spacer(Modifier.height(24.dp))
         Text("اطلاعات تماس", fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(9.dp))
         Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.fillMaxWidth().padding(15.dp)) {
-                Text("شماره تلفن", color = Color(0xFF888891), fontSize = 12.sp)
+                Text("شماره‌های تلفن", color = Color(0xFF888891), fontSize = 12.sp)
                 Spacer(Modifier.height(4.dp))
-                Text(contact.number, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                contact.numbers.forEachIndexed { index, phone ->
+                    if (index > 0) HorizontalDivider(color = Color(0xFFF0F0F2))
+                    Row(Modifier.fillMaxWidth().background(if (selectedNumber == phone) Color(0xFFF0F7F3) else Color.Transparent, RoundedCornerShape(10.dp)).clickable { selectedNumber = phone }.padding(vertical = 7.dp, horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(phone, Modifier.weight(1f), fontSize = 15.sp, fontWeight = if (selectedNumber == phone) FontWeight.Bold else FontWeight.Medium)
+                        IconButton(onClick = { onDial(phone) }) { Icon(Icons.Default.Call, "تماس با این شماره", tint = Color(0xFF20A66A)) }
+                    }
+                }
             }
         }
         if (calls.isNotEmpty()) {
@@ -395,6 +445,24 @@ private fun DetailAction(title: String, symbol: String, modifier: Modifier, onCl
         }
         Spacer(Modifier.height(6.dp))
         Text(title, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ContactAvatar(photoUri: String?, name: String, size: Int, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, photoUri) {
+        value = if (photoUri.isNullOrBlank()) null else withContext(Dispatchers.IO) {
+            runCatching { context.contentResolver.openInputStream(Uri.parse(photoUri))?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
+        }
+    }
+    if (bitmap != null) {
+        Image(bitmap!!.asImageBitmap(), contentDescription = name,
+            modifier = modifier.size(size.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+    } else {
+        Box(modifier.size(size.dp).background(Color(0xFFE4F0E9), CircleShape), contentAlignment = Alignment.Center) {
+            Text(name.firstOrNull()?.toString() ?: "؟", fontSize = (size / 2.5).sp, fontWeight = FontWeight.Bold, color = Color(0xFF176B50))
+        }
     }
 }
 
