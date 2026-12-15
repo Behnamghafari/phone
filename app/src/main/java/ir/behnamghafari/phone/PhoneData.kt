@@ -170,13 +170,22 @@ object PhoneDataReader {
 }
 
 object PhoneNumberMatcher {
-    fun normalize(value: String): String = buildString {
-        value.forEach { char ->
-            when (char) {
-                in '۰'..'۹' -> append(('0'.code + (char - '۰')).toChar())
-                in '٠'..'٩' -> append(('0'.code + (char - '٠')).toChar())
-                else -> if (char.isDigit()) append(char)
+    fun normalize(value: String): String {
+        val digits = buildString {
+            value.forEach { char ->
+                when (char) {
+                    in '۰'..'۹' -> append(('0'.code + (char - '۰')).toChar())
+                    in '٠'..'٩' -> append(('0'.code + (char - '٠')).toChar())
+                    else -> if (char.isDigit()) append(char)
+                }
             }
+        }
+        // Normalize Iranian international notation (+98 / 0098) to the
+        // same national form used by many Android call logs (0...).
+        return when {
+            digits.startsWith("0098") && digits.length == 14 -> "0" + digits.drop(4)
+            digits.startsWith("98") && digits.length == 12 -> "0" + digits.drop(2)
+            else -> digits
         }
     }
 
