@@ -1614,7 +1614,7 @@ private fun CallDetails(
                 DetailInfoRow(uiText("وضعیت تماس"), status)
             }
         }
-        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(20.dp), onClick = onEditNote) {
+        Surface(onClick = onEditNote, modifier = Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(20.dp)) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(uiText("یادداشت این تماس"), fontWeight = FontWeight.SemiBold)
