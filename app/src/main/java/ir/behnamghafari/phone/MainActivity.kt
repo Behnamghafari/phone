@@ -60,6 +60,132 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 
+private var useEnglishUi: Boolean = false
+
+private val phoneTranslations = mapOf(
+    "همه" to "All",
+    "تماس" to "Call",
+    "یادداشت" to "Note",
+    "شرکت" to "Company",
+    "ویرایش" to "Edit",
+    "تماس مجدد" to "Call back",
+    "آخرین تماس" to "Last call",
+    "بیشترین تماس" to "Most calls",
+    "نام" to "Name",
+    "انصراف" to "Cancel",
+    "فایل برای نوشتن باز نشد." to "Could not open the file for writing.",
+    "نسخه پشتیبان رمزگذاری‌شده ذخیره شد." to "Encrypted backup saved.",
+    "ساخت پشتیبان انجام نشد." to "Could not create backup.",
+    "ذخیره پشتیبان لغو شد." to "Backup saving cancelled.",
+    "فایل پشتیبان خوانده نشد." to "Could not read the backup file.",
+    "بازیابی انجام نشد؛ رمز یا فایل را بررسی کن." to "Restore failed. Check the password or file.",
+    "بازیابی لغو شد." to "Restore cancelled.",
+    "یادداشت مخاطب ذخیره شد" to "Contact note saved",
+    "یادداشت تماس ذخیره شد" to "Call note saved",
+    "مخاطب ذخیره شد" to "Contact saved",
+    "ذخیره مخاطب انجام نشد" to "Could not save contact",
+    "حذف مخاطب انجام نشد" to "Could not delete contact",
+    "ادغام مخاطبین انجام نشد" to "Could not merge contacts",
+    "یادآوری تماس تنظیم شد" to "Call reminder set",
+    "تنظیم یادآوری انجام نشد" to "Could not set reminder",
+    "مسدودسازی خودکار به نسخه جدیدتر اندروید نیاز دارد." to "Automatic call blocking requires a newer Android version.",
+    "مسدودسازی شماره لغو شد" to "Number unblocked",
+    "شماره به فهرست مسدودها اضافه شد" to "Number added to blocked list",
+    "شماره از فهرست مسدودها خارج شد" to "Number removed from blocked list",
+    "شماره به فهرست مزاحم‌ها اضافه شد" to "Number reported as spam",
+    "گزارش مزاحمت لغو شد" to "Spam report removed",
+    "از دست‌رفته" to "Missed",
+    "ورودی" to "Incoming",
+    "خروجی" to "Outgoing",
+    "شماره‌گیر" to "Keypad",
+    "تماس‌ها" to "Calls",
+    "تلفن" to "Phone",
+    "به‌روزرسانی" to "Refresh",
+    "برای نمایش مخاطبین و تماس‌ها، دسترسی‌های لازم را فعال کنید." to "Allow access to display contacts and calls.",
+    "فعال‌سازی" to "Enable",
+    "شماره را وارد کنید" to "Enter a number",
+    "پرتکرارها" to "Frequent",
+    "بر اساس تاریخچه تماس" to "Based on call history",
+    "مخاطبی با این شماره پیدا نشد" to "No contact found for this number",
+    "پاک کردن" to "Clear",
+    "نگه‌داشتن صفر برای واردکردن +" to "Long-press 0 to enter +",
+    "تماس‌های اخیر" to "Recent calls",
+    "یادآوری‌ها" to "Reminders",
+    "پشتیبان‌گیری و بازیابی" to "Backup & restore",
+    "ساخت نسخه پشتیبان" to "Create backup",
+    "بازیابی نسخه پشتیبان" to "Restore backup",
+    "حذف فیلتر" to "Clear filter",
+    "برای دیدن تاریخچه تماس‌ها، دسترسی تماس‌ها را فعال کنید." to "Allow call-log access to view call history.",
+    "تماسی پیدا نشد" to "No calls found",
+    "در این دسته‌بندی تماسی ثبت نشده است." to "No calls in this category.",
+    "شماره ناشناس" to "Unknown number",
+    "شماره در فهرست مسدودهاست" to "This number is blocked",
+    "⚠ شماره گزارش‌شده به‌عنوان مزاحم" to "⚠ Reported as spam",
+    "یادآوری" to "Reminder",
+    "ویرایش یادداشت" to "Edit note",
+    "رفع مسدودی" to "Unblock",
+    "مسدود" to "Block",
+    "لغو گزارش" to "Undo report",
+    "گزارش مزاحم" to "Report spam",
+    "ادغام تکراری‌ها" to "Merge duplicates",
+    "مخاطب جدید" to "New contact",
+    "علاقه‌مندی‌ها" to "Favorites",
+    "بدون شماره" to "No number",
+    "بدون اطلاعات تکمیلی" to "No extra information",
+    "پاک کردن جست‌وجو" to "Clear search",
+    "همه برچسب‌ها" to "All labels",
+    "فهرست مخاطبین" to "Contacts",
+    "نتایج مخاطبین" to "Contact results",
+    "برای دیدن دفترچه تلفن، دسترسی مخاطبین را فعال کنید." to "Allow contacts access to view your address book.",
+    "مخاطب محبوبی نداری" to "No favorite contacts yet",
+    "مخاطبی پیدا نشد" to "No contacts found",
+    "حذف مخاطب؟" to "Delete contact?",
+    "حذف" to "Delete",
+    "یادداشت خصوصی مخاطب" to "Private contact note",
+    "یادداشت این تماس" to "Call note",
+    "ساخت پشتیبان رمزگذاری‌شده" to "Create encrypted backup",
+    "بازیابی پشتیبان" to "Restore backup",
+    "رمز پشتیبان" to "Backup password",
+    "تکرار رمز" to "Confirm password",
+    "رمز باید حداقل ۸ نویسه باشد." to "Password must be at least 8 characters.",
+    "تکرار رمز با رمز اصلی یکسان نیست." to "Passwords do not match.",
+    "انتخاب محل ذخیره" to "Choose save location",
+    "انتخاب فایل" to "Choose file",
+    "شماره‌ای ثبت نشده" to "No number saved",
+    "علاقه‌مندی" to "Favorite",
+    "مخاطب شخصی" to "Personal contact",
+    "علاقه‌مند" to "Favorited",
+    "افزودن به محبوب‌ها" to "Add to favorites",
+    "رفع مسدودی این شماره" to "Unblock this number",
+    "مسدود کردن این شماره" to "Block this number",
+    "راه‌های ارتباطی" to "Ways to contact",
+    "پیامک" to "Message",
+    "واتساپ" to "WhatsApp",
+    "تلگرام" to "Telegram",
+    "برای این مخاطب هنوز شماره‌ای ثبت نشده است." to "No number saved for this contact yet.",
+    "شماره‌های تلفن" to "Phone numbers",
+    "شماره اصلی" to "Primary number",
+    "تماس با این شماره" to "Call this number",
+    "یادداشت خصوصی" to "Private note",
+    "فقط در همین برنامه ذخیره می‌شود" to "Saved only in this app",
+    "افزودن" to "Add",
+    "برای این مخاطب هنوز یادداشت خصوصی ثبت نشده است." to "No private note for this contact yet.",
+    "عنوان شغلی" to "Job title",
+    "ایمیل" to "Email",
+    "آدرس" to "Address",
+    "یادداشت شخصی" to "Personal note",
+    "اطلاعات بیشتر" to "More information",
+    "دسته‌بندی" to "Category",
+    "تاریخچه ارتباط" to "Interaction history",
+    "۵ مورد اخیر" to "Last 5 items",
+    "هنوز تماسی با این مخاطب ثبت نشده است." to "No calls with this contact yet.",
+    "درخواست دسترسی" to "Grant access"
+)
+
+private fun uiText(value: String): String = if (useEnglishUi) phoneTranslations[value] ?: value else value
+
+private fun String.toEnglishDigits(): String = mapOf('۰' to '0', '۱' to '1', '۲' to '2', '۳' to '3', '۴' to '4', '۵' to '5', '۶' to '6', '۷' to '7', '۸' to '8', '۹' to '9').let { map -> map.map { (fa, en) -> fa to en }.toMap().let { table -> mapKeys { it.key }.keys.fold(this) { text, digit -> text.replace(digit, table.getValue(digit)) } } }
+
 class MainActivity : ComponentActivity() {
     var phoneData by mutableStateOf(PhoneData())
     private var favoriteIds: Set<Long> = emptySet()
@@ -77,24 +203,24 @@ class MainActivity : ComponentActivity() {
         pendingBackupPassword = null
         if (uri != null && password != null) runCatching {
             val bytes = PhoneBackupStore.exportEncrypted(this, phoneData, password)
-            contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("فایل برای نوشتن باز نشد.")
-            Toast.makeText(this, "نسخه پشتیبان رمزگذاری‌شده ذخیره شد.", Toast.LENGTH_LONG).show()
-        }.onFailure { Toast.makeText(this, it.message ?: "ساخت پشتیبان انجام نشد.", Toast.LENGTH_LONG).show() }
-        else if (uri == null) Toast.makeText(this, "ذخیره پشتیبان لغو شد.", Toast.LENGTH_SHORT).show()
+            contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error(uiText("فایل برای نوشتن باز نشد."))
+            Toast.makeText(this, uiText("نسخه پشتیبان رمزگذاری‌شده ذخیره شد."), Toast.LENGTH_LONG).show()
+        }.onFailure { Toast.makeText(this, it.message ?: uiText("ساخت پشتیبان انجام نشد."), Toast.LENGTH_LONG).show() }
+        else if (uri == null) Toast.makeText(this, uiText("ذخیره پشتیبان لغو شد."), Toast.LENGTH_SHORT).show()
         password?.fill(Char.MIN_VALUE)
     }
     private val backupImportLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val password = pendingBackupPassword
         pendingBackupPassword = null
         if (uri != null && password != null) runCatching {
-            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("فایل پشتیبان خوانده نشد.")
+            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error(uiText("فایل پشتیبان خوانده نشد."))
             val summary = PhoneBackupStore.restoreEncrypted(this, bytes, password, phoneData)
             refreshPhoneData()
             callReminders = CallReminderStore.read(this)
             loadNotes()
-            Toast.makeText(this, "بازیابی انجام شد؛ علاقه‌مندی‌ها ${summary.favorites}، مسدودها ${summary.blocked}، یادآوری‌ها ${summary.remindersCount}", Toast.LENGTH_LONG).show()
-        }.onFailure { Toast.makeText(this, it.message ?: "بازیابی انجام نشد؛ رمز یا فایل را بررسی کن.", Toast.LENGTH_LONG).show() }
-        else if (uri == null) Toast.makeText(this, "بازیابی لغو شد.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, uiText("بازیابی انجام شد؛ علاقه‌مندی‌ها ${summary.favorites}، مسدودها ${summary.blocked}، یادآوری‌ها ${summary.remindersCount}"), Toast.LENGTH_LONG).show()
+        }.onFailure { Toast.makeText(this, it.message ?: uiText("بازیابی انجام نشد؛ رمز یا فایل را بررسی کن."), Toast.LENGTH_LONG).show() }
+        else if (uri == null) Toast.makeText(this, uiText("بازیابی لغو شد."), Toast.LENGTH_SHORT).show()
         password?.fill(Char.MIN_VALUE)
     }
     private val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -124,11 +250,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val systemLanguage = resources.configuration.locales[0].language.lowercase()
+        useEnglishUi = systemLanguage !in setOf("fa", "ar", "ur", "ps")
         requestDefaultDialerRole()
         refreshPhoneData()
         callReminders = CallReminderStore.read(this)
         setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            CompositionLocalProvider(LocalLayoutDirection provides if (useEnglishUi) LayoutDirection.Ltr else LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF176B50), background = Color(0xFFF6F7F8), surface = Color.White)) {
                     PhoneHome(phoneData, spamNumbers, blockedNumbers, screeningRoleHeld, callReminders, privateContactNotes, callNotes, ::exportBackup, ::importBackup, ::toggleSpamNumber, ::toggleBlockedNumber, ::addBlockedNumber, ::removeBlockedNumber, ::requestCallScreeningRole, ::scheduleCallReminder, ::cancelCallReminder, ::savePrivateContactNote, ::saveCallNote, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
                 }
@@ -146,13 +274,13 @@ class MainActivity : ComponentActivity() {
     private fun savePrivateContactNote(contactId: Long, note: String) {
         CallNotesStore.writeContactNote(this, contactId, note)
         privateContactNotes = CallNotesStore.readContactNotes(this)
-        Toast.makeText(this, "یادداشت مخاطب ذخیره شد", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, uiText("یادداشت مخاطب ذخیره شد"), Toast.LENGTH_SHORT).show()
     }
 
     private fun saveCallNote(callId: Long, note: String) {
         CallNotesStore.writeCallNote(this, callId, note)
         callNotes = CallNotesStore.readCallNotes(this)
-        Toast.makeText(this, "یادداشت تماس ذخیره شد", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, uiText("یادداشت تماس ذخیره شد"), Toast.LENGTH_SHORT).show()
     }
 
     private fun dialNumber(number: String) {
@@ -218,8 +346,8 @@ class MainActivity : ComponentActivity() {
                         .putStringSet("contact_categories_$savedId", categories.toSet()).apply()
                 }
                 refreshPhoneData()
-                Toast.makeText(this, "مخاطب ذخیره شد", Toast.LENGTH_SHORT).show()
-            }.onFailure { Toast.makeText(this, "ذخیره مخاطب انجام نشد", Toast.LENGTH_LONG).show() }
+                Toast.makeText(this, uiText("مخاطب ذخیره شد"), Toast.LENGTH_SHORT).show()
+            }.onFailure { Toast.makeText(this, uiText("ذخیره مخاطب انجام نشد"), Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -248,7 +376,7 @@ class MainActivity : ComponentActivity() {
                     .putStringSet("favorite_contact_ids", favoriteIds.map { it.toString() }.toSet()).apply()
                 refreshPhoneData()
             }
-                .onFailure { Toast.makeText(this, "حذف مخاطب انجام نشد", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(this, uiText("حذف مخاطب انجام نشد"), Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -270,7 +398,7 @@ class MainActivity : ComponentActivity() {
                     .putStringSet("favorite_contact_ids", updated.map { it.toString() }.toSet()).apply()
                 refreshPhoneData()
             }
-                .onFailure { Toast.makeText(this, "ادغام مخاطبین انجام نشد", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(this, uiText("ادغام مخاطبین انجام نشد"), Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -288,8 +416,8 @@ class MainActivity : ComponentActivity() {
         runCatching {
             CallReminderStore.schedule(this, number, name, triggerAt)
             callReminders = CallReminderStore.read(this)
-            Toast.makeText(this, "یادآوری تماس تنظیم شد", Toast.LENGTH_SHORT).show()
-        }.onFailure { Toast.makeText(this, "تنظیم یادآوری انجام نشد", Toast.LENGTH_LONG).show() }
+            Toast.makeText(this, uiText("یادآوری تماس تنظیم شد"), Toast.LENGTH_SHORT).show()
+        }.onFailure { Toast.makeText(this, uiText("تنظیم یادآوری انجام نشد"), Toast.LENGTH_LONG).show() }
     }
 
     private fun cancelCallReminder(id: Long) {
@@ -312,7 +440,7 @@ class MainActivity : ComponentActivity() {
                 screeningRoleLauncher.launch(manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
             }
         } else {
-            Toast.makeText(this, "مسدودسازی خودکار به نسخه جدیدتر اندروید نیاز دارد.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, uiText("مسدودسازی خودکار به نسخه جدیدتر اندروید نیاز دارد."), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -321,26 +449,26 @@ class MainActivity : ComponentActivity() {
         if (normalized.isBlank()) return
         val wasBlocked = normalized in blockedNumbers
         blockedNumbers = if (wasBlocked) BlockedNumberStore.remove(this, normalized) else BlockedNumberStore.add(this, normalized)
-        Toast.makeText(this, if (wasBlocked) "مسدودسازی شماره لغو شد" else "شماره به فهرست مسدودها اضافه شد", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, if (wasBlocked) uiText("مسدودسازی شماره لغو شد") else uiText("شماره به فهرست مسدودها اضافه شد"), Toast.LENGTH_SHORT).show()
     }
 
     private fun addBlockedNumber(number: String) {
         val normalized = PhoneNumberMatcher.normalize(number)
         if (normalized.isBlank()) return
         blockedNumbers = BlockedNumberStore.add(this, normalized)
-        Toast.makeText(this, "شماره به فهرست مسدودها اضافه شد", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, uiText("شماره به فهرست مسدودها اضافه شد"), Toast.LENGTH_SHORT).show()
     }
 
     private fun removeBlockedNumber(number: String) {
         blockedNumbers = BlockedNumberStore.remove(this, number)
-        Toast.makeText(this, "شماره از فهرست مسدودها خارج شد", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, uiText("شماره از فهرست مسدودها خارج شد"), Toast.LENGTH_SHORT).show()
     }
 
     private fun toggleSpamNumber(number: String) {
         val normalized = PhoneNumberMatcher.normalize(number)
         if (normalized.isBlank()) return
         spamNumbers = SpamNumberStore.toggle(this, normalized)
-        Toast.makeText(this, if (normalized in spamNumbers) "شماره به فهرست مزاحم‌ها اضافه شد" else "گزارش مزاحمت لغو شد", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, if (normalized in spamNumbers) uiText("شماره به فهرست مزاحم‌ها اضافه شد") else uiText("گزارش مزاحمت لغو شد"), Toast.LENGTH_SHORT).show()
     }
 
     private fun refreshPhoneData() {
@@ -382,10 +510,10 @@ class MainActivity : ComponentActivity() {
 
 private enum class PhoneTab { KEYPAD, RECENTS, CONTACTS }
 private enum class CallFilter(val title: String, val type: Int?) {
-    ALL("همه", null),
-    MISSED("از دست‌رفته", android.provider.CallLog.Calls.MISSED_TYPE),
-    INCOMING("ورودی", android.provider.CallLog.Calls.INCOMING_TYPE),
-    OUTGOING("خروجی", android.provider.CallLog.Calls.OUTGOING_TYPE)
+    ALL(uiText("همه"), null),
+    MISSED(uiText("از دست‌رفته"), android.provider.CallLog.Calls.MISSED_TYPE),
+    INCOMING(uiText("ورودی"), android.provider.CallLog.Calls.INCOMING_TYPE),
+    OUTGOING(uiText("خروجی"), android.provider.CallLog.Calls.OUTGOING_TYPE)
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -490,21 +618,21 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
 
     Scaffold(containerColor = Color(0xFFF6F7F8), bottomBar = {
         NavigationBar(containerColor = Color.White) {
-            NavigationBarItem(tab == PhoneTab.KEYPAD, { tab = PhoneTab.KEYPAD }, icon = { Icon(Icons.Default.Call, null) }, label = { Text("شماره‌گیر") })
-            NavigationBarItem(tab == PhoneTab.RECENTS, { tab = PhoneTab.RECENTS }, icon = { Icon(Icons.Default.History, null) }, label = { Text("تماس‌ها") })
-            NavigationBarItem(tab == PhoneTab.CONTACTS, { tab = PhoneTab.CONTACTS }, icon = { Icon(Icons.Default.Contacts, null) }, label = { Text("مخاطبین") })
+            NavigationBarItem(tab == PhoneTab.KEYPAD, { tab = PhoneTab.KEYPAD }, icon = { Icon(Icons.Default.Call, null) }, label = { Text(uiText("شماره‌گیر")) })
+            NavigationBarItem(tab == PhoneTab.RECENTS, { tab = PhoneTab.RECENTS }, icon = { Icon(Icons.Default.History, null) }, label = { Text(uiText("تماس‌ها")) })
+            NavigationBarItem(tab == PhoneTab.CONTACTS, { tab = PhoneTab.CONTACTS }, icon = { Icon(Icons.Default.Contacts, null) }, label = { Text(uiText("مخاطبین")) })
         }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(selectedContact?.name ?: "تلفن", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17171B))
+                Text(selectedContact?.name ?: uiText("تلفن"), fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17171B))
                 if (selectedContact != null) {
                     Surface(shape = CircleShape, color = Color.White, onClick = { selectedContact = null }) {
                         Text("‹", Modifier.padding(horizontal = 15.dp, vertical = 5.dp), fontSize = 27.sp, color = Color(0xFF45454D))
                     }
                 } else {
                     Surface(shape = CircleShape, color = Color.White, onClick = onRefresh) {
-                        Icon(Icons.Default.Search, "به‌روزرسانی", Modifier.padding(12.dp), tint = Color(0xFF45454D))
+                        Icon(Icons.Default.Search, uiText("به‌روزرسانی"), Modifier.padding(12.dp), tint = Color(0xFF45454D))
                     }
                 }
             }
@@ -512,8 +640,8 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
             if (!data.canReadContacts || !data.canReadCalls) {
                 Surface(color = Color(0xFFEAF2EE), shape = RoundedCornerShape(16.dp)) {
                     Row(Modifier.fillMaxWidth().clickable(onClick = onRequestPermissions).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("برای نمایش مخاطبین و تماس‌ها، دسترسی‌های لازم را فعال کنید.", Modifier.weight(1f), fontSize = 12.sp)
-                        Text("فعال‌سازی", color = Color(0xFF176B50), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(uiText("برای نمایش مخاطبین و تماس‌ها، دسترسی‌های لازم را فعال کنید."), Modifier.weight(1f), fontSize = 12.sp)
+                        Text(uiText("فعال‌سازی"), color = Color(0xFF176B50), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -543,15 +671,15 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
             } else when (tab) {
                 PhoneTab.KEYPAD -> Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Text(number.ifEmpty { "شماره را وارد کنید" }, Modifier.fillMaxWidth().padding(vertical = 9.dp), textAlign = TextAlign.Center,
+                        Text(number.ifEmpty { uiText("شماره را وارد کنید") }, Modifier.fillMaxWidth().padding(vertical = 9.dp), textAlign = TextAlign.Center,
                             fontSize = if (number.isEmpty()) 17.sp else 28.sp, color = if (number.isEmpty()) Color(0xFF9999A2) else Color(0xFF202027),
                             fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                     if (number.isBlank() && frequent.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("پرتکرارها", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(uiText("پرتکرارها"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Spacer(Modifier.weight(1f))
-                            Text("بر اساس تاریخچه تماس", color = Color(0xFF9999A2), fontSize = 11.sp)
+                            Text(uiText("بر اساس تاریخچه تماس"), color = Color(0xFF9999A2), fontSize = 11.sp)
                         }
                         Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp)) {
@@ -567,7 +695,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         }
                         Spacer(Modifier.height(7.dp))
                     } else if (number.isNotBlank()) {
-                        Text("مخاطبی با این شماره پیدا نشد", color = Color(0xFF9999A2), fontSize = 12.sp)
+                        Text(uiText("مخاطبی با این شماره پیدا نشد"), color = Color(0xFF9999A2), fontSize = 12.sp)
                     }
                     val keys = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("*", "0", "#"))
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -587,27 +715,27 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     }
                     Spacer(Modifier.height(7.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { if (number.isNotEmpty()) number = number.dropLast(1) }) { Icon(Icons.Default.Backspace, "پاک کردن", tint = Color(0xFF777780)) }
+                        IconButton(onClick = { if (number.isNotEmpty()) number = number.dropLast(1) }) { Icon(Icons.Default.Backspace, uiText("پاک کردن"), tint = Color(0xFF777780)) }
                         Spacer(Modifier.width(20.dp))
                         Button(onClick = { onDial(number) }, enabled = number.isNotBlank(), modifier = Modifier.size(64.dp), shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF20B66A))) {
-                            Icon(Icons.Default.Call, "تماس", tint = Color.White)
+                            Icon(Icons.Default.Call, uiText("تماس"), tint = Color.White)
                         }
                         Spacer(Modifier.width(56.dp))
                     }
-                    Text("نگه‌داشتن صفر برای واردکردن +", Modifier.fillMaxWidth().padding(top = 5.dp), textAlign = TextAlign.Center, color = Color(0xFF92929A), fontSize = 11.sp)
+                    Text(uiText("نگه‌داشتن صفر برای واردکردن +"), Modifier.fillMaxWidth().padding(top = 5.dp), textAlign = TextAlign.Center, color = Color(0xFF92929A), fontSize = 11.sp)
                 }
                 PhoneTab.RECENTS -> {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("تماس‌های اخیر", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(uiText("تماس‌های اخیر"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { showBlockedNumbers = true }) { Text("مسدودها · ${blockedNumbers.size}", fontSize = 12.sp, color = Color(0xFFD04B4B)) }
-                        TextButton(onClick = { showReminders = true }) { Text(if (callReminders.isEmpty()) "یادآوری‌ها" else "یادآوری‌ها · " + callReminders.size, fontSize = 12.sp) }
+                        TextButton(onClick = { showBlockedNumbers = true }) { Text(uiText("مسدودها · ${blockedNumbers.size}"), fontSize = 12.sp, color = Color(0xFFD04B4B)) }
+                        TextButton(onClick = { showReminders = true }) { Text(if (callReminders.isEmpty()) uiText("یادآوری‌ها") else uiText("یادآوری‌ها · ") + callReminders.size, fontSize = 12.sp) }
                         Box {
-                            IconButton(onClick = { backupMenuExpanded = true }) { Icon(Icons.Default.MoreVert, "پشتیبان‌گیری و بازیابی") }
+                            IconButton(onClick = { backupMenuExpanded = true }) { Icon(Icons.Default.MoreVert, uiText("پشتیبان‌گیری و بازیابی")) }
                             DropdownMenu(expanded = backupMenuExpanded, onDismissRequest = { backupMenuExpanded = false }) {
-                                DropdownMenuItem(text = { Text("ساخت نسخه پشتیبان") }, onClick = { backupMenuExpanded = false; backupDialogMode = "export"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
-                                DropdownMenuItem(text = { Text("بازیابی نسخه پشتیبان") }, onClick = { backupMenuExpanded = false; backupDialogMode = "import"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
+                                DropdownMenuItem(text = { Text(uiText("ساخت نسخه پشتیبان")) }, onClick = { backupMenuExpanded = false; backupDialogMode = "export"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
+                                DropdownMenuItem(text = { Text(uiText("بازیابی نسخه پشتیبان")) }, onClick = { backupMenuExpanded = false; backupDialogMode = "import"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
                             }
                         }
                     }
@@ -624,8 +752,8 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     )
                     statsNumberFilter?.let { selected ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("فیلتر مخاطب: ${selected.name}", Modifier.weight(1f), fontSize = 11.sp, color = Color(0xFF176B50), maxLines = 1)
-                            TextButton(onClick = { statsNumberFilter = null }) { Text("حذف فیلتر", fontSize = 10.sp) }
+                            Text(uiText("فیلتر مخاطب: ${selected.name}"), Modifier.weight(1f), fontSize = 11.sp, color = Color(0xFF176B50), maxLines = 1)
+                            TextButton(onClick = { statsNumberFilter = null }) { Text(uiText("حذف فیلتر"), fontSize = 10.sp) }
                         }
                     }
                     Spacer(Modifier.height(5.dp))
@@ -636,8 +764,8 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                    if (!data.canReadCalls) PermissionEmpty("برای دیدن تاریخچه تماس‌ها، دسترسی تماس‌ها را فعال کنید.", onRequestPermissions)
-                    else if (groups.isEmpty()) EmptySection("تماسی پیدا نشد", "در این دسته‌بندی تماسی ثبت نشده است.")
+                    if (!data.canReadCalls) PermissionEmpty(uiText("برای دیدن تاریخچه تماس‌ها، دسترسی تماس‌ها را فعال کنید."), onRequestPermissions)
+                    else if (groups.isEmpty()) EmptySection(uiText("تماسی پیدا نشد"), uiText("در این دسته‌بندی تماسی ثبت نشده است."))
                     else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(groups, key = { it.first }) { entry ->
                             val key = entry.first
@@ -647,30 +775,30 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                 Column {
                                     Row(Modifier.fillMaxWidth().clickable { expandedGroup = if (expandedGroup == key) null else key }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
-                                            Text(latest.name ?: latest.number.ifBlank { "شماره ناشناس" }, fontWeight = FontWeight.SemiBold)
-                                            Text(latest.typeLabel + "  •  " + latest.dateLabel + if (calls.size > 1) "  •  " + calls.size + " تماس" else "",
+                                            Text(latest.name ?: latest.number.ifBlank { uiText("شماره ناشناس") }, fontWeight = FontWeight.SemiBold)
+                                            Text(latest.typeLabel + "  •  " + latest.dateLabel + if (calls.size > 1) "  •  " + calls.size + uiText(" تماس") else "",
                                                 color = Color(0xFF85858E), fontSize = 12.sp)
                                             if (latest.name != null) Text(latest.number, color = Color(0xFF85858E), fontSize = 12.sp)
                                             if (PhoneNumberMatcher.normalize(latest.number) in blockedNumbers) {
-                                                Text("شماره در فهرست مسدودهاست", color = Color(0xFFD04B4B), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                                Text(uiText("شماره در فهرست مسدودهاست"), color = Color(0xFFD04B4B), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                             }
                                             if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) {
-                                                Text("⚠ شماره گزارش‌شده به‌عنوان مزاحم", color = Color(0xFFD64545), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                                Text(uiText("⚠ شماره گزارش‌شده به‌عنوان مزاحم"), color = Color(0xFFD64545), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                             }
                                         }
                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            IconButton(onClick = { onDial(latest.number) }) { Icon(Icons.Default.Call, "تماس مجدد", tint = Color(0xFF20A66A)) }
+                                            IconButton(onClick = { onDial(latest.number) }) { Icon(Icons.Default.Call, uiText("تماس مجدد"), tint = Color(0xFF20A66A)) }
                                             TextButton(onClick = { reminderTarget = latest.number to (latest.name ?: latest.number) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                                                Text("یادآوری", fontSize = 10.sp, color = Color(0xFF176B50))
+                                                Text(uiText("یادآوری"), fontSize = 10.sp, color = Color(0xFF176B50))
                                             }
                                             TextButton(onClick = { noteTarget = PhoneNoteTarget(false, latest.id, latest.typeLabel + " · " + latest.dateLabel, callNotes[latest.id].orEmpty()) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                                                Text(if (callNotes[latest.id].isNullOrBlank()) "یادداشت" else "ویرایش یادداشت", fontSize = 10.sp, color = Color(0xFF176B50))
+                                                Text(if (callNotes[latest.id].isNullOrBlank()) uiText("یادداشت") else uiText("ویرایش یادداشت"), fontSize = 10.sp, color = Color(0xFF176B50))
                                             }
                                             TextButton(onClick = { onToggleBlocked(latest.number) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                                                Text(if (PhoneNumberMatcher.normalize(latest.number) in blockedNumbers) "رفع مسدودی" else "مسدود", fontSize = 10.sp, color = Color(0xFFD04B4B))
+                                                Text(if (PhoneNumberMatcher.normalize(latest.number) in blockedNumbers) uiText("رفع مسدودی") else uiText("مسدود"), fontSize = 10.sp, color = Color(0xFFD04B4B))
                                             }
                                             TextButton(onClick = { onToggleSpam(latest.number) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                                                Text(if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) "لغو گزارش" else "گزارش مزاحم", fontSize = 10.sp, color = if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) Color(0xFF777780) else Color(0xFFD64545))
+                                                Text(if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) uiText("لغو گزارش") else uiText("گزارش مزاحم"), fontSize = 10.sp, color = if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) Color(0xFF777780) else Color(0xFFD64545))
                                             }
                                         }
                                     }
@@ -682,8 +810,8 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                                     Text(old.typeLabel, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                                     Text(old.dateLabel, fontSize = 11.sp, color = Color(0xFF85858E))
                                                 }
-                                                TextButton(onClick = { noteTarget = PhoneNoteTarget(false, old.id, old.typeLabel + " · " + old.dateLabel, callNotes[old.id].orEmpty()) }, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) { Text("یادداشت", fontSize = 10.sp) }
-                                                IconButton(onClick = { onDial(old.number) }) { Icon(Icons.Default.Call, "تماس مجدد", tint = Color(0xFF20A66A)) }
+                                                TextButton(onClick = { noteTarget = PhoneNoteTarget(false, old.id, old.typeLabel + " · " + old.dateLabel, callNotes[old.id].orEmpty()) }, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) { Text(uiText("یادداشت"), fontSize = 10.sp) }
+                                                IconButton(onClick = { onDial(old.number) }) { Icon(Icons.Default.Call, uiText("تماس مجدد"), tint = Color(0xFF20A66A)) }
                                             }
                                         }
                                     }
@@ -694,32 +822,32 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                 }
                 PhoneTab.CONTACTS -> {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("مخاطبین", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(uiText("مخاطبین"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
-                        IconButton(onClick = { showDuplicates = true }) { Icon(Icons.Default.MergeType, "ادغام تکراری‌ها") }
-                        IconButton(onClick = { editorContact = null; editorOpen = true }) { Icon(Icons.Default.PersonAdd, "مخاطب جدید") }
+                        IconButton(onClick = { showDuplicates = true }) { Icon(Icons.Default.MergeType, uiText("ادغام تکراری‌ها")) }
+                        IconButton(onClick = { editorContact = null; editorOpen = true }) { Icon(Icons.Default.PersonAdd, uiText("مخاطب جدید")) }
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        FilterChip(selected = !showFavoritesOnly, onClick = { showFavoritesOnly = false }, label = { Text("همه") })
+                        FilterChip(selected = !showFavoritesOnly, onClick = { showFavoritesOnly = false }, label = { Text(uiText("همه")) })
                         Spacer(Modifier.width(6.dp))
-                        FilterChip(selected = showFavoritesOnly, onClick = { showFavoritesOnly = true }, label = { Text("علاقه‌مندی‌ها") })
+                        FilterChip(selected = showFavoritesOnly, onClick = { showFavoritesOnly = true }, label = { Text(uiText("علاقه‌مندی‌ها")) })
                         Spacer(Modifier.weight(1f))
                         Box {
                             TextButton(onClick = { sortMenuExpanded = true }) {
                                 Text(
                                     when (contactSort) {
-                                        "company" -> "شرکت"
-                                        "last_call" -> "آخرین تماس"
-                                        "most_calls" -> "بیشترین تماس"
-                                        else -> "نام"
+                                        "company" -> uiText("شرکت")
+                                        "last_call" -> uiText("آخرین تماس")
+                                        "most_calls" -> uiText("بیشترین تماس")
+                                        else -> uiText("نام")
                                     },
                                     fontSize = 11.sp
                                 )
                                 Text("⌄", fontSize = 17.sp)
                             }
                             DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
-                                listOf("name" to "نام", "company" to "شرکت", "last_call" to "آخرین تماس", "most_calls" to "بیشترین تماس").forEach { (key, title) ->
+                                listOf("name" to uiText("نام"), "company" to uiText("شرکت"), "last_call" to uiText("آخرین تماس"), "most_calls" to uiText("بیشترین تماس")).forEach { (key, title) ->
                                     DropdownMenuItem(
                                         text = { Text(title) },
                                         onClick = { contactSort = key; sortMenuExpanded = false }
@@ -729,19 +857,19 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         }
                     }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = contactFilter == "all", onClick = { contactFilter = "all" }, label = { Text("همه", fontSize = 11.sp) })
-                        FilterChip(selected = contactFilter == "no_phone", onClick = { contactFilter = if (contactFilter == "no_phone") "all" else "no_phone" }, label = { Text("بدون شماره", fontSize = 11.sp) })
-                        FilterChip(selected = contactFilter == "incomplete", onClick = { contactFilter = if (contactFilter == "incomplete") "all" else "incomplete" }, label = { Text("بدون اطلاعات تکمیلی", fontSize = 11.sp) })
+                        FilterChip(selected = contactFilter == "all", onClick = { contactFilter = "all" }, label = { Text(uiText("همه"), fontSize = 11.sp) })
+                        FilterChip(selected = contactFilter == "no_phone", onClick = { contactFilter = if (contactFilter == "no_phone") "all" else "no_phone" }, label = { Text(uiText("بدون شماره"), fontSize = 11.sp) })
+                        FilterChip(selected = contactFilter == "incomplete", onClick = { contactFilter = if (contactFilter == "incomplete") "all" else "incomplete" }, label = { Text(uiText("بدون اطلاعات تکمیلی"), fontSize = 11.sp) })
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         contactQuery, { contactQuery = it },
                         Modifier.fillMaxWidth(), singleLine = true,
-                        placeholder = { Text("نام، شماره، ایمیل، شرکت، شغل، آدرس یا یادداشت") },
+                        placeholder = { Text(uiText("نام، شماره، ایمیل، شرکت، شغل، آدرس یا یادداشت")) },
                         leadingIcon = { Icon(Icons.Default.Search, null) },
                         trailingIcon = {
                             if (contactQuery.isNotEmpty()) IconButton(onClick = { contactQuery = "" }) {
-                                Icon(Icons.Default.Backspace, "پاک کردن جست‌وجو")
+                                Icon(Icons.Default.Backspace, uiText("پاک کردن جست‌وجو"))
                             }
                         },
                         shape = RoundedCornerShape(16.dp)
@@ -752,7 +880,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                             FilterChip(
                                 selected = selectedCategory == null,
                                 onClick = { selectedCategory = null },
-                                label = { Text("همه برچسب‌ها", fontSize = 11.sp) }
+                                label = { Text(uiText("همه برچسب‌ها"), fontSize = 11.sp) }
                             )
                             availableCategories.take(5).forEach { category ->
                                 FilterChip(
@@ -767,17 +895,17 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     val visibleContacts = contacts
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            if (contactQuery.isBlank() && selectedCategory == null && contactFilter == "all") "فهرست مخاطبین" else "نتایج مخاطبین",
+                            if (contactQuery.isBlank() && selectedCategory == null && contactFilter == "all") uiText("فهرست مخاطبین") else uiText("نتایج مخاطبین"),
                             fontSize = 11.sp, color = Color(0xFF85858E)
                         )
                         Spacer(Modifier.weight(1f))
-                        Text("${visibleContacts.size} مخاطب", fontSize = 11.sp, color = Color(0xFF85858E))
+                        Text(uiText("${visibleContacts.size} مخاطب"), fontSize = 11.sp, color = Color(0xFF85858E))
                     }
                     Spacer(Modifier.height(5.dp))
-                    if (!data.canReadContacts) PermissionEmpty("برای دیدن دفترچه تلفن، دسترسی مخاطبین را فعال کنید.", onRequestPermissions)
+                    if (!data.canReadContacts) PermissionEmpty(uiText("برای دیدن دفترچه تلفن، دسترسی مخاطبین را فعال کنید."), onRequestPermissions)
                     else if (visibleContacts.isEmpty()) EmptySection(
-                        if (showFavoritesOnly) "مخاطب محبوبی نداری" else "مخاطبی پیدا نشد",
-                        if (showFavoritesOnly) "با ستاره‌دار کردن مخاطبین، آن‌ها را اینجا نگه دار." else "عبارت جست‌وجو یا دسته‌بندی دیگری را امتحان کن."
+                        if (showFavoritesOnly) uiText("مخاطب محبوبی نداری") else uiText("مخاطبی پیدا نشد"),
+                        if (showFavoritesOnly) uiText("با ستاره‌دار کردن مخاطبین، آن‌ها را اینجا نگه دار.") else uiText("عبارت جست‌وجو یا دسته‌بندی دیگری را امتحان کن.")
                     )
                     else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(visibleContacts, key = { it.id }) {
@@ -803,10 +931,10 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
     deleteConfirmation?.let { contact ->
         AlertDialog(
             onDismissRequest = { deleteConfirmation = null },
-            title = { Text("حذف مخاطب؟") },
-            text = { Text("«${contact.name}» از دفترچه تلفن دستگاه حذف شود؟ این کار قابل بازگشت نیست.") },
-            confirmButton = { TextButton(onClick = { onDeleteContact(contact.id); deleteConfirmation = null; selectedContact = null }) { Text("حذف", color = Color(0xFFCC4545)) } },
-            dismissButton = { TextButton(onClick = { deleteConfirmation = null }) { Text("انصراف") } }
+            title = { Text(uiText("حذف مخاطب؟")) },
+            text = { Text(uiText("«${contact.name}» از دفترچه تلفن دستگاه حذف شود؟ این کار قابل بازگشت نیست.")) },
+            confirmButton = { TextButton(onClick = { onDeleteContact(contact.id); deleteConfirmation = null; selectedContact = null }) { Text(uiText("حذف"), color = Color(0xFFCC4545)) } },
+            dismissButton = { TextButton(onClick = { deleteConfirmation = null }) { Text(uiText("انصراف")) } }
         )
     }
     reminderTarget?.let { target ->
@@ -819,7 +947,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
     }
     noteTarget?.let { target ->
         PhoneNoteDialog(
-            title = if (target.isContact) "یادداشت خصوصی مخاطب" else "یادداشت این تماس",
+            title = if (target.isContact) uiText("یادداشت خصوصی مخاطب") else uiText("یادداشت این تماس"),
             subtitle = target.title,
             initialText = target.initialText,
             onDismiss = { noteTarget = null },
@@ -832,30 +960,30 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
     backupDialogMode?.let { mode ->
         AlertDialog(
             onDismissRequest = { backupDialogMode = null; backupPassword = ""; backupConfirmPassword = "" },
-            title = { Text(if (mode == "export") "ساخت پشتیبان رمزگذاری‌شده" else "بازیابی پشتیبان") },
+            title = { Text(if (mode == "export") uiText("ساخت پشتیبان رمزگذاری‌شده") else uiText("بازیابی پشتیبان")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (mode == "export") "این فایل شامل علاقه‌مندی‌ها، برچسب‌ها، شماره‌های مزاحم و مسدود، یادآوری‌ها و یادداشت‌های خصوصی است. رمز حداقل ۸ نویسه‌ای انتخاب کن و آن را فراموش نکن. مخاطبین و تاریخچه تماس خود اندروید داخل فایل نیستند." else "رمز ساخت این فایل را وارد کن. بازیابی، تنظیمات و یادداشت‌های فعلی برنامه را جایگزین می‌کند. مخاطبین و تاریخچه تماس اندروید داخل فایل نیستند؛ اطلاعات مرتبط با مخاطبین و تماس‌های موجود بر اساس شماره و زمان تطبیق داده می‌شود.")
-                    if (mode == "export" && !data.canReadContacts) Text("برای پشتیبان‌گیری از علاقه‌مندی‌ها، برچسب‌ها و یادداشت مخاطبین، دسترسی مخاطبین را فعال کن.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
-                    if (mode == "export" && !data.canReadCalls) Text("برای پشتیبان‌گیری از یادداشت تماس‌ها، دسترسی گزارش تماس را فعال کن.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
-                    OutlinedTextField(backupPassword, { backupPassword = it; backupDialogError = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("رمز پشتیبان") }, visualTransformation = PasswordVisualTransformation())
-                    if (mode == "export") OutlinedTextField(backupConfirmPassword, { backupConfirmPassword = it; backupDialogError = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("تکرار رمز") }, visualTransformation = PasswordVisualTransformation())
+                    Text(if (mode == "export") uiText("این فایل شامل علاقه‌مندی‌ها، برچسب‌ها، شماره‌های مزاحم و مسدود، یادآوری‌ها و یادداشت‌های خصوصی است. رمز حداقل ۸ نویسه‌ای انتخاب کن و آن را فراموش نکن. مخاطبین و تاریخچه تماس خود اندروید داخل فایل نیستند.") else uiText("رمز ساخت این فایل را وارد کن. بازیابی، تنظیمات و یادداشت‌های فعلی برنامه را جایگزین می‌کند. مخاطبین و تاریخچه تماس اندروید داخل فایل نیستند؛ اطلاعات مرتبط با مخاطبین و تماس‌های موجود بر اساس شماره و زمان تطبیق داده می‌شود."))
+                    if (mode == "export" && !data.canReadContacts) Text(uiText("برای پشتیبان‌گیری از علاقه‌مندی‌ها، برچسب‌ها و یادداشت مخاطبین، دسترسی مخاطبین را فعال کن."), color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                    if (mode == "export" && !data.canReadCalls) Text(uiText("برای پشتیبان‌گیری از یادداشت تماس‌ها، دسترسی گزارش تماس را فعال کن."), color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                    OutlinedTextField(backupPassword, { backupPassword = it; backupDialogError = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(uiText("رمز پشتیبان")) }, visualTransformation = PasswordVisualTransformation())
+                    if (mode == "export") OutlinedTextField(backupConfirmPassword, { backupConfirmPassword = it; backupDialogError = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(uiText("تکرار رمز")) }, visualTransformation = PasswordVisualTransformation())
                     backupDialogError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     when {
-                        backupPassword.length < 8 -> backupDialogError = "رمز باید حداقل ۸ نویسه باشد."
-                        mode == "export" && backupPassword != backupConfirmPassword -> backupDialogError = "تکرار رمز با رمز اصلی یکسان نیست."
+                        backupPassword.length < 8 -> backupDialogError = uiText("رمز باید حداقل ۸ نویسه باشد.")
+                        mode == "export" && backupPassword != backupConfirmPassword -> backupDialogError = uiText("تکرار رمز با رمز اصلی یکسان نیست.")
                         else -> {
                             if (mode == "export") onExportBackup(backupPassword) else onImportBackup(backupPassword)
                             backupDialogMode = null; backupPassword = ""; backupConfirmPassword = ""
                         }
                     }
-                }) { Text(if (mode == "export") "انتخاب محل ذخیره" else "انتخاب فایل") }
+                }) { Text(if (mode == "export") uiText("انتخاب محل ذخیره") else uiText("انتخاب فایل")) }
             },
-            dismissButton = { TextButton(onClick = { backupDialogMode = null; backupPassword = ""; backupConfirmPassword = "" }) { Text("انصراف") } }
+            dismissButton = { TextButton(onClick = { backupDialogMode = null; backupPassword = ""; backupConfirmPassword = "" }) { Text(uiText("انصراف")) } }
         )
     }
     if (showBlockedNumbers) {
@@ -891,12 +1019,12 @@ private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> 
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f)) {
             Text(contact.name, fontWeight = FontWeight.SemiBold, color = Color(0xFF222229))
-            Text(contact.number.ifBlank { "شماره‌ای ثبت نشده" }, color = Color(0xFF85858E), fontSize = 12.sp)
+            Text(contact.number.ifBlank { uiText("شماره‌ای ثبت نشده") }, color = Color(0xFF85858E), fontSize = 12.sp)
         }
         IconButton(onClick = onToggleFavorite) {
-            Icon(if (contact.isFavorite) Icons.Default.Star else Icons.Default.StarBorder, "علاقه‌مندی", tint = if (contact.isFavorite) Color(0xFFE3A329) else Color(0xFF9A9AA2))
+            Icon(if (contact.isFavorite) Icons.Default.Star else Icons.Default.StarBorder, uiText("علاقه‌مندی"), tint = if (contact.isFavorite) Color(0xFFE3A329) else Color(0xFF9A9AA2))
         }
-        IconButton(onClick = onCall, enabled = contact.number.isNotBlank()) { Icon(Icons.Default.Call, "تماس", tint = if (contact.number.isNotBlank()) Color(0xFF20A66A) else Color(0xFFBDBDC3)) }
+        IconButton(onClick = onCall, enabled = contact.number.isNotBlank()) { Icon(Icons.Default.Call, uiText("تماس"), tint = if (contact.number.isNotBlank()) Color(0xFF20A66A) else Color(0xFFBDBDC3)) }
     }
 }
 
@@ -956,7 +1084,7 @@ private fun ContactDetails(
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    if (contact.numbers.size == 1) "مخاطب شخصی" else "${contact.numbers.size} شماره ثبت‌شده",
+                    if (contact.numbers.size == 1) uiText("مخاطب شخصی") else uiText("${contact.numbers.size} شماره ثبت‌شده"),
                     Modifier.padding(top = 4.dp),
                     fontSize = 12.sp,
                     color = Color(0xFF8A8A93)
@@ -979,44 +1107,44 @@ private fun ContactDetails(
                             tint = if (contact.isFavorite) Color(0xFFD99A20) else Color(0xFF66716B)
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(if (contact.isFavorite) "علاقه‌مند" else "افزودن به محبوب‌ها")
+                        Text(if (contact.isFavorite) uiText("علاقه‌مند") else uiText("افزودن به محبوب‌ها"))
                     }
                     OutlinedButton(
                         onClick = onEdit,
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text("ویرایش")
+                        Text(uiText("ویرایش"))
                     }
                 }
                 TextButton(onClick = { onToggleBlocked(selectedNumber) }) {
-                    Text(if (PhoneNumberMatcher.normalize(selectedNumber) in blockedNumbers) "رفع مسدودی این شماره" else "مسدود کردن این شماره", color = Color(0xFFD04B4B), fontSize = 12.sp)
+                    Text(if (PhoneNumberMatcher.normalize(selectedNumber) in blockedNumbers) uiText("رفع مسدودی این شماره") else uiText("مسدود کردن این شماره"), color = Color(0xFFD04B4B), fontSize = 12.sp)
                 }
                 TextButton(onClick = onDelete) {
-                    Text("حذف مخاطب", color = Color(0xFFC64B4B), fontSize = 12.sp)
+                    Text(uiText("حذف مخاطب"), color = Color(0xFFC64B4B), fontSize = 12.sp)
                 }
             }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("راه‌های ارتباطی", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+            Text(uiText("راه‌های ارتباطی"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
             if (contact.numbers.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    DetailAction("تماس", "☎", Modifier.weight(1f)) { onCall(selectedNumber) }
-                    DetailAction("پیامک", "✉", Modifier.weight(1f)) { onSms(selectedNumber) }
-                    DetailAction("واتساپ", "W", Modifier.weight(1f)) { onWhatsApp(selectedNumber) }
-                    DetailAction("تلگرام", "➤", Modifier.weight(1f)) { onTelegram(selectedNumber) }
+                    DetailAction(uiText("تماس"), "☎", Modifier.weight(1f)) { onCall(selectedNumber) }
+                    DetailAction(uiText("پیامک"), "✉", Modifier.weight(1f)) { onSms(selectedNumber) }
+                    DetailAction(uiText("واتساپ"), "W", Modifier.weight(1f)) { onWhatsApp(selectedNumber) }
+                    DetailAction(uiText("تلگرام"), "➤", Modifier.weight(1f)) { onTelegram(selectedNumber) }
                 }
             } else {
-                Text("برای این مخاطب هنوز شماره‌ای ثبت نشده است.", color = Color(0xFF8A8A93), fontSize = 12.sp)
+                Text(uiText("برای این مخاطب هنوز شماره‌ای ثبت نشده است."), color = Color(0xFF8A8A93), fontSize = 12.sp)
             }
         }
 
         if (contact.numbers.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("شماره‌های تلفن", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+                    Text(uiText("شماره‌های تلفن"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
                     Spacer(Modifier.weight(1f))
-                    Text("${contact.numbers.size} شماره", fontSize = 11.sp, color = Color(0xFF8A8A93))
+                    Text(uiText("${contact.numbers.size} شماره"), fontSize = 11.sp, color = Color(0xFF8A8A93))
                 }
                 Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp)) {
@@ -1034,7 +1162,7 @@ private fun ContactDetails(
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(
-                                        if (index == 0) "شماره اصلی" else "شماره ${index + 1}",
+                                        if (index == 0) uiText("شماره اصلی") else uiText("شماره ${index + 1}"),
                                         fontSize = 10.sp,
                                         color = Color(0xFF8A8A93)
                                     )
@@ -1051,7 +1179,7 @@ private fun ContactDetails(
                                     }
                                 }
                                 IconButton(onClick = { onCall(phone) }) {
-                                    Icon(Icons.Default.Call, "تماس با این شماره", tint = Color(0xFF20A66A))
+                                    Icon(Icons.Default.Call, uiText("تماس با این شماره"), tint = Color(0xFF20A66A))
                                 }
                             }
                         }
@@ -1063,14 +1191,14 @@ private fun ContactDetails(
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("یادداشت خصوصی", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
-                    Text("فقط در همین برنامه ذخیره می‌شود", fontSize = 11.sp, color = Color(0xFF8A8A93))
+                    Text(uiText("یادداشت خصوصی"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+                    Text(uiText("فقط در همین برنامه ذخیره می‌شود"), fontSize = 11.sp, color = Color(0xFF8A8A93))
                 }
-                TextButton(onClick = onEditPrivateNote) { Text(if (privateNote.isBlank()) "افزودن" else "ویرایش") }
+                TextButton(onClick = onEditPrivateNote) { Text(if (privateNote.isBlank()) uiText("افزودن") else uiText("ویرایش")) }
             }
             Surface(color = Color.White, shape = RoundedCornerShape(18.dp)) {
                 Text(
-                    privateNote.ifBlank { "برای این مخاطب هنوز یادداشت خصوصی ثبت نشده است." },
+                    privateNote.ifBlank { uiText("برای این مخاطب هنوز یادداشت خصوصی ثبت نشده است.") },
                     Modifier.fillMaxWidth().padding(15.dp),
                     fontSize = 13.sp,
                     color = if (privateNote.isBlank()) Color(0xFF9999A2) else Color(0xFF282830)
@@ -1079,15 +1207,15 @@ private fun ContactDetails(
         }
 
         val profileFields = listOf(
-            "شرکت" to contact.company,
-            "عنوان شغلی" to contact.jobTitle,
-            "ایمیل" to contact.emails.joinToString("، "),
-            "آدرس" to contact.address,
-            "یادداشت شخصی" to contact.note
+            uiText("شرکت") to contact.company,
+            uiText("عنوان شغلی") to contact.jobTitle,
+            uiText("ایمیل") to contact.emails.joinToString(uiText("، ")),
+            uiText("آدرس") to contact.address,
+            uiText("یادداشت شخصی") to contact.note
         ).filter { it.second.isNotBlank() }
         if (profileFields.isNotEmpty() || contact.categories.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("اطلاعات بیشتر", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+                Text(uiText("اطلاعات بیشتر"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
                 Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         profileFields.forEach { (label, value) ->
@@ -1097,7 +1225,7 @@ private fun ContactDetails(
                             }
                         }
                         if (contact.categories.isNotEmpty()) {
-                            Text("دسته‌بندی", fontSize = 11.sp, color = Color(0xFF8A8A93))
+                            Text(uiText("دسته‌بندی"), fontSize = 11.sp, color = Color(0xFF8A8A93))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 contact.categories.forEach { category ->
                                     Surface(color = Color(0xFFEAF5EF), shape = RoundedCornerShape(30.dp)) {
@@ -1113,14 +1241,14 @@ private fun ContactDetails(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("تاریخچه ارتباط", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+                Text(uiText("تاریخچه ارتباط"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
                 Spacer(Modifier.weight(1f))
-                Text("۵ مورد اخیر", fontSize = 11.sp, color = Color(0xFF8A8A93))
+                Text(uiText("۵ مورد اخیر"), fontSize = 11.sp, color = Color(0xFF8A8A93))
             }
             if (calls.isEmpty()) {
                 Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
                     Text(
-                        "هنوز تماسی با این مخاطب ثبت نشده است.",
+                        uiText("هنوز تماسی با این مخاطب ثبت نشده است."),
                         Modifier.fillMaxWidth().padding(18.dp),
                         color = Color(0xFF8A8A93),
                         fontSize = 13.sp,
@@ -1163,7 +1291,7 @@ private fun ContactDetails(
                                         )
                                     }
                                     TextButton(onClick = { onEditCallNote(call) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                                        Text(if (callNotes[call.id].isNullOrBlank()) "یادداشت" else "ویرایش", fontSize = 10.sp)
+                                        Text(if (callNotes[call.id].isNullOrBlank()) uiText("یادداشت") else uiText("ویرایش"), fontSize = 10.sp)
                                     }
                                 }
                             }
@@ -1203,7 +1331,7 @@ private fun ContactAvatar(photoUri: String?, name: String, size: Int, modifier: 
             modifier = modifier.size(size.dp).clip(CircleShape), contentScale = ContentScale.Crop)
     } else {
         Box(modifier.size(size.dp).background(Color(0xFFE4F0E9), CircleShape), contentAlignment = Alignment.Center) {
-            Text(name.firstOrNull()?.toString() ?: "؟", fontSize = (size / 2.5).sp, fontWeight = FontWeight.Bold, color = Color(0xFF176B50))
+            Text(name.firstOrNull()?.toString() ?: uiText("؟"), fontSize = (size / 2.5).sp, fontWeight = FontWeight.Bold, color = Color(0xFF176B50))
         }
     }
 }
@@ -1213,7 +1341,7 @@ private fun PermissionEmpty(message: String, onRequest: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 42.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(message, textAlign = TextAlign.Center, color = Color(0xFF777780))
         Spacer(Modifier.height(12.dp))
-        TextButton(onClick = onRequest) { Text("درخواست دسترسی") }
+        TextButton(onClick = onRequest) { Text(uiText("درخواست دسترسی")) }
     }
 }
 
@@ -1229,5 +1357,5 @@ private fun EmptySection(title: String, subtitle: String) {
 private fun String.toLatinDigit(): String = when (this) {
     "۱" -> "1"; "۲" -> "2"; "۳" -> "3"; "۴" -> "4"; "۵" -> "5"
     "۶" -> "6"; "۷" -> "7"; "۸" -> "8"; "۹" -> "9"; "۰" -> "0"
-    else -> this
+    else -> this.toEnglishDigits()
 }
