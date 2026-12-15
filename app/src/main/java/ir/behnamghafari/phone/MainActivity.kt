@@ -496,62 +496,195 @@ private fun ContactDetails(
     onDelete: () -> Unit
 ) {
     var selectedNumber by remember(contact.id) { mutableStateOf(contact.number) }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Spacer(Modifier.height(20.dp))
-        ContactAvatar(contact.photoUri, contact.name, 104, Modifier.align(Alignment.CenterHorizontally))
-        Spacer(Modifier.height(12.dp))
-        Text(contact.name, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        Text(contact.numbers.joinToString("  •  "), Modifier.fillMaxWidth().padding(top = 5.dp), textAlign = TextAlign.Center, color = Color(0xFF777780), fontSize = 14.sp)
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            TextButton(onClick = onToggleFavorite) {
-                Icon(if (contact.isFavorite) Icons.Default.Star else Icons.Default.StarBorder, null,
-                    tint = if (contact.isFavorite) Color(0xFFE3A329) else Color(0xFF888891))
-                Spacer(Modifier.width(6.dp))
-                Text(if (contact.isFavorite) "حذف از علاقه‌مندی‌ها" else "افزودن به علاقه‌مندی‌ها")
-            }
-            TextButton(onClick = onEdit) { Text("ویرایش") }
-            TextButton(onClick = onDelete) { Text("حذف", color = Color(0xFFCC4545)) }
-        }
-        Spacer(Modifier.height(18.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            DetailAction("تماس", "☎", Modifier.weight(1f)) { onCall(selectedNumber) }
-            DetailAction("پیامک", "✉", Modifier.weight(1f)) { onSms(selectedNumber) }
-            DetailAction("WhatsApp", "W", Modifier.weight(1f)) { onWhatsApp(selectedNumber) }
-            DetailAction("Telegram", "➤", Modifier.weight(1f)) { onTelegram(selectedNumber) }
-        }
-        Spacer(Modifier.height(24.dp))
-        Text("اطلاعات تماس", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(9.dp))
-        Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().padding(15.dp)) {
-                Text("شماره‌های تلفن", color = Color(0xFF888891), fontSize = 12.sp)
-                Spacer(Modifier.height(4.dp))
-                contact.numbers.forEachIndexed { index, phone ->
-                    if (index > 0) HorizontalDivider(color = Color(0xFFF0F0F2))
-                    Row(Modifier.fillMaxWidth().background(if (selectedNumber == phone) Color(0xFFF0F7F3) else Color.Transparent, RoundedCornerShape(10.dp)).clickable { selectedNumber = phone }.padding(vertical = 7.dp, horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(phone, Modifier.weight(1f), fontSize = 15.sp, fontWeight = if (selectedNumber == phone) FontWeight.Bold else FontWeight.Medium)
-                        IconButton(onClick = { onDial(phone) }) { Icon(Icons.Default.Call, "تماس با این شماره", tint = Color(0xFF20A66A)) }
+    Column(
+        Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color.White,
+            shape = RoundedCornerShape(28.dp),
+            shadowElevation = 1.dp
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box {
+                    ContactAvatar(contact.photoUri, contact.name, 104)
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomEnd),
+                        shape = CircleShape,
+                        color = Color(0xFFEAF5EF)
+                    ) {
+                        Icon(
+                            Icons.Default.Contacts, null,
+                            Modifier.padding(7.dp).size(17.dp),
+                            tint = Color(0xFF176B50)
+                        )
                     }
+                }
+                Spacer(Modifier.height(13.dp))
+                Text(
+                    contact.name,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF17171B),
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    if (contact.numbers.size == 1) "مخاطب شخصی" else "${contact.numbers.size} شماره ثبت‌شده",
+                    Modifier.padding(top = 4.dp),
+                    fontSize = 12.sp,
+                    color = Color(0xFF8A8A93)
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilledTonalButton(
+                        onClick = onToggleFavorite,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = if (contact.isFavorite) Color(0xFFFFF4D9) else Color(0xFFF2F4F3)
+                        )
+                    ) {
+                        Icon(
+                            if (contact.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                            null,
+                            tint = if (contact.isFavorite) Color(0xFFD99A20) else Color(0xFF66716B)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (contact.isFavorite) "علاقه‌مند" else "افزودن به محبوب‌ها")
+                    }
+                    OutlinedButton(
+                        onClick = onEdit,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("ویرایش")
+                    }
+                }
+                TextButton(onClick = onDelete) {
+                    Text("حذف مخاطب", color = Color(0xFFC64B4B), fontSize = 12.sp)
                 }
             }
         }
-        if (calls.isNotEmpty()) {
-            Spacer(Modifier.height(22.dp))
-            Text("تماس‌های اخیر با این مخاطب", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-                    calls.forEachIndexed { index, call ->
-                        if (index > 0) HorizontalDivider(color = Color(0xFFF0F0F2))
-                        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-                            Text(call.typeLabel, fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                            Text(call.dateLabel, color = Color(0xFF85858E), fontSize = 12.sp)
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("راه‌های ارتباطی", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                DetailAction("تماس", "☎", Modifier.weight(1f)) { onCall(selectedNumber) }
+                DetailAction("پیامک", "✉", Modifier.weight(1f)) { onSms(selectedNumber) }
+                DetailAction("واتساپ", "W", Modifier.weight(1f)) { onWhatsApp(selectedNumber) }
+                DetailAction("تلگرام", "➤", Modifier.weight(1f)) { onTelegram(selectedNumber) }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("شماره‌های تلفن", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+                Spacer(Modifier.weight(1f))
+                Text("${contact.numbers.size} شماره", fontSize = 11.sp, color = Color(0xFF8A8A93))
+            }
+            Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp)) {
+                    contact.numbers.forEachIndexed { index, phone ->
+                        if (index > 0) HorizontalDivider(color = Color(0xFFF0F1F2))
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(
+                                    if (selectedNumber == phone) Color(0xFFF0F7F3) else Color.Transparent,
+                                    RoundedCornerShape(13.dp)
+                                )
+                                .clickable { selectedNumber = phone }
+                                .padding(start = 11.dp, end = 5.dp, top = 7.dp, bottom = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    if (index == 0) "شماره اصلی" else "شماره ${index + 1}",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF8A8A93)
+                                )
+                                Text(
+                                    phone,
+                                    fontSize = 15.sp,
+                                    fontWeight = if (selectedNumber == phone) FontWeight.Bold else FontWeight.Medium,
+                                    color = Color(0xFF24242B)
+                                )
+                            }
+                            if (selectedNumber == phone) {
+                                Surface(shape = CircleShape, color = Color(0xFFDDF0E5)) {
+                                    Icon(Icons.Default.Star, null, Modifier.padding(7.dp).size(15.dp), tint = Color(0xFF176B50))
+                                }
+                            }
+                            IconButton(onClick = { onCall(phone) }) {
+                                Icon(Icons.Default.Call, "تماس با این شماره", tint = Color(0xFF20A66A))
+                            }
                         }
                     }
                 }
             }
         }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("تاریخچه ارتباط", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+                Spacer(Modifier.weight(1f))
+                Text("۵ مورد اخیر", fontSize = 11.sp, color = Color(0xFF8A8A93))
+            }
+            if (calls.isEmpty()) {
+                Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
+                    Text(
+                        "هنوز تماسی با این مخاطب ثبت نشده است.",
+                        Modifier.fillMaxWidth().padding(18.dp),
+                        color = Color(0xFF8A8A93),
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
+                        calls.forEachIndexed { index, call ->
+                            if (index > 0) HorizontalDivider(color = Color(0xFFF0F1F2))
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    Modifier.size(38.dp).background(
+                                        if (call.type == android.provider.CallLog.Calls.MISSED_TYPE) Color(0xFFFFEEEE) else Color(0xFFEAF5EF),
+                                        CircleShape
+                                    ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.Call, null,
+                                        tint = if (call.type == android.provider.CallLog.Calls.MISSED_TYPE) Color(0xFFD45A5A) else Color(0xFF23865A),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(11.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(call.typeLabel, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF292930))
+                                    Text(call.dateLabel, fontSize = 11.sp, color = Color(0xFF898992))
+                                }
+                                if (call.durationSeconds > 0) {
+                                    Text(
+                                        "${call.durationSeconds / 60}:${(call.durationSeconds % 60).toString().padStart(2, '0')}",
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF777780)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
     }
 }
 
