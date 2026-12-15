@@ -110,18 +110,18 @@ fun PhoneNoteDialog(
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 4,
                     maxLines = 8,
-                    placeholder = { androidx.compose.material3.Text("یادداشتت را اینجا بنویس…") }
+                    placeholder = { androidx.compose.material3.Text(uiText("یادداشتت را اینجا بنویس…")) }
                 )
             }
         },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = { onSave(text) }) {
-                androidx.compose.material3.Text("ذخیره")
+                androidx.compose.material3.Text(uiText("ذخیره"))
             }
         },
         dismissButton = {
             androidx.compose.material3.TextButton(onClick = onDismiss) {
-                androidx.compose.material3.Text("انصراف")
+                androidx.compose.material3.Text(uiText("انصراف"))
             }
         }
     )
