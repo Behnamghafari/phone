@@ -120,7 +120,7 @@ private fun InCallScreen(onClose: () -> Unit) {
                     ToggleAction("بی‌صدا", state.isMuted, Icons.Default.MicOff, Icons.Default.Mic, InCallController::toggleMute)
                     ToggleAction("بلندگو", state.audioRoute == android.telecom.CallAudioState.ROUTE_SPEAKER,
                         Icons.Default.VolumeUp, Icons.Default.VolumeUp, InCallController::toggleSpeaker)
-                    ToggleAction("صفحه‌کلید", false, Icons.Default.Call, Icons.Default.Call) { showKeypad = true }
+                    ToggleAction("صفحه‌کلید", false, Icons.Default.Call, Icons.Default.Call, action = { showKeypad = true })
                     ToggleAction("انتظار", state.state == android.telecom.Call.STATE_HOLDING,
                         Icons.Default.PlayArrow, Icons.Default.Pause, InCallController::toggleHold, enabled = state.canHold)
                 }
