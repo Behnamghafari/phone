@@ -57,10 +57,11 @@ object PhoneDataReader {
                 if (number.isNotBlank()) rows += ContactParts(id, name, number, cursor.getString(3))
             }
         }
+        val detailsById = readContactDetails(resolver)
         rows.groupBy { it.id }.map { (id, items) ->
             val first = items.first()
             val numbers = items.map { it.number }.distinctBy { PhoneNumberMatcher.normalize(it) }
-            val details = readContactDetails(resolver, id)
+            val details = detailsById[id] ?: ContactDetails()
             PhoneContact(
                 id, first.name, numbers.first(), numbers, first.photo, favoriteIds.contains(id),
                 details.emails, details.company, details.jobTitle, details.address, details.note,
@@ -78,13 +79,19 @@ object PhoneDataReader {
         val note: String = ""
     )
 
-    private fun readContactDetails(resolver: ContentResolver, contactId: Long): ContactDetails {
-        val emails = mutableListOf<String>()
-        var company = ""
-        var jobTitle = ""
-        var address = ""
-        var note = ""
+    private fun readContactDetails(resolver: ContentResolver): Map<Long, ContactDetails> {
+        val result = mutableMapOf<Long, ContactDetails>()
+        val emails = mutableMapOf<Long, MutableList<String>>()
+        val mutableDetails = mutableMapOf<Long, MutableList<String>>()
+        val mimeTypes = arrayOf(
+            ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE,
+            ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE,
+            ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE,
+            ContactsContract.CommonDataKinds.Note.CONTENT_ITEM_TYPE
+        )
+        val placeholders = mimeTypes.joinToString(",") { "?" }
         val projection = arrayOf(
+            ContactsContract.Data.CONTACT_ID,
             ContactsContract.Data.MIMETYPE,
             ContactsContract.Data.DATA1,
             ContactsContract.Data.DATA4
@@ -92,26 +99,37 @@ object PhoneDataReader {
         resolver.query(
             ContactsContract.Data.CONTENT_URI,
             projection,
-            "${ContactsContract.Data.CONTACT_ID}=?",
-            arrayOf(contactId.toString()),
+            "${ContactsContract.Data.MIMETYPE} IN ($placeholders)",
+            mimeTypes,
             null
         )?.use { cursor ->
             while (cursor.moveToNext()) {
-                when (cursor.getString(0)) {
+                val id = cursor.getLong(0)
+                val mime = cursor.getString(1)
+                val first = cursor.getString(2).orEmpty()
+                val fourth = cursor.getString(3).orEmpty()
+                val values = mutableDetails.getOrPut(id) { mutableListOf("", "", "", "") }
+                when (mime) {
                     ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE ->
-                        cursor.getString(1)?.takeIf { it.isNotBlank() }?.let(emails::add)
+                        if (first.isNotBlank()) emails.getOrPut(id) { mutableListOf() }.add(first)
                     ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE -> {
-                        if (company.isBlank()) company = cursor.getString(1).orEmpty()
-                        if (jobTitle.isBlank()) jobTitle = cursor.getString(3).orEmpty()
+                        if (values[0].isBlank()) values[0] = first
+                        if (values[1].isBlank()) values[1] = fourth
                     }
                     ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE ->
-                        if (address.isBlank()) address = cursor.getString(1).orEmpty()
+                        if (values[2].isBlank()) values[2] = first
                     ContactsContract.CommonDataKinds.Note.CONTENT_ITEM_TYPE ->
-                        if (note.isBlank()) note = cursor.getString(1).orEmpty()
+                        if (values[3].isBlank()) values[3] = first
                 }
             }
         }
-        return ContactDetails(emails.distinct(), company, jobTitle, address, note)
+        (mutableDetails.keys + emails.keys).forEach { id ->
+            val values = mutableDetails[id] ?: mutableListOf("", "", "", "")
+            result[id] = ContactDetails(
+                emails[id].orEmpty().distinct(), values[0], values[1], values[2], values[3]
+            )
+        }
+        return result
     }
 
     fun readCalls(resolver: ContentResolver): List<RecentCall> = runCatching {
