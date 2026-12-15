@@ -280,8 +280,21 @@ class MainActivity : ComponentActivity() {
     private fun toggleBlockedNumber(number: String) {
         val normalized = PhoneNumberMatcher.normalize(number)
         if (normalized.isBlank()) return
-        blockedNumbers = BlockedNumberStore.toggle(this, normalized)
-        Toast.makeText(this, if (normalized in blockedNumbers) "شماره به فهرست مسدودها اضافه شد" else "مسدودسازی شماره لغو شد", Toast.LENGTH_SHORT).show()
+        val wasBlocked = normalized in blockedNumbers
+        blockedNumbers = if (wasBlocked) BlockedNumberStore.remove(this, normalized) else BlockedNumberStore.add(this, normalized)
+        Toast.makeText(this, if (wasBlocked) "مسدودسازی شماره لغو شد" else "شماره به فهرست مسدودها اضافه شد", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun addBlockedNumber(number: String) {
+        val normalized = PhoneNumberMatcher.normalize(number)
+        if (normalized.isBlank()) return
+        blockedNumbers = BlockedNumberStore.add(this, normalized)
+        Toast.makeText(this, "شماره به فهرست مسدودها اضافه شد", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun removeBlockedNumber(number: String) {
+        blockedNumbers = BlockedNumberStore.remove(this, number)
+        Toast.makeText(this, "شماره از فهرست مسدودها خارج شد", Toast.LENGTH_SHORT).show()
     }
 
     private fun toggleSpamNumber(number: String) {
@@ -737,8 +750,8 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
             numbers = blockedNumbers,
             screeningRoleHeld = screeningRoleHeld,
             onRequestScreeningRole = onRequestScreeningRole,
-            onAdd = onToggleBlocked,
-            onRemove = onToggleBlocked,
+            onAdd = ::addBlockedNumber,
+            onRemove = ::removeBlockedNumber,
             onDismiss = { showBlockedNumbers = false }
         )
     }
