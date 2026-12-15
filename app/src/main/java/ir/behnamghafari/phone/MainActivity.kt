@@ -295,7 +295,10 @@ private val phoneTranslations = mapOf(
     "دفترچه تلفن" to "Address book",
     "جست‌وجو" to "Search",
     "منو" to "Menu",
-    "شماره‌های مسدود" to "Blocked numbers"
+    "شماره‌های مسدود" to "Blocked numbers",
+    "خانه" to "Home",
+    "پیشنهادها" to "Suggested",
+    "موبایل" to "Mobile"
 )
 
 internal fun uiText(value: String): String = if (useEnglishUi) {
@@ -398,7 +401,6 @@ class MainActivity : ComponentActivity() {
         privateContactNotes = CallNotesStore.readContactNotes(this)
         callNotes = CallNotesStore.readCallNotes(this)
     }
-
     private fun savePrivateContactNote(contactId: Long, note: String) {
         CallNotesStore.writeContactNote(this, contactId, note)
         privateContactNotes = CallNotesStore.readContactNotes(this)
@@ -755,14 +757,30 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
             .sortedByDescending { it.second.firstOrNull()?.dateMillis ?: 0L }
     }
 
-    Scaffold(containerColor = Color(0xFFF4F6FA), bottomBar = {
-        NavigationBar(containerColor = Color.White) {
-            NavigationBarItem(tab == PhoneTab.KEYPAD, { tab = PhoneTab.KEYPAD; selectedContact = null; selectedCall = null }, icon = { Icon(Icons.Default.Call, null) }, label = { Text(uiText("تلفن")) })
-            NavigationBarItem(tab == PhoneTab.RECENTS, { tab = PhoneTab.RECENTS; selectedContact = null; selectedCall = null }, icon = { Icon(Icons.Default.History, null) }, label = { Text(uiText("تماس‌ها")) })
-            NavigationBarItem(tab == PhoneTab.CONTACTS, { tab = PhoneTab.CONTACTS; selectedContact = null; selectedCall = null }, icon = { Icon(Icons.Default.Contacts, null) }, label = { Text(uiText("مخاطبین")) })
+    Scaffold(
+        containerColor = if (tab == PhoneTab.KEYPAD && selectedContact == null && selectedCall == null) Color(0xFF1D2228) else Color(0xFFF4F6FA),
+        bottomBar = {
+            if (tab == PhoneTab.KEYPAD && selectedContact == null && selectedCall == null) {
+                NavigationBar(containerColor = Color(0xFF171C22), contentColor = Color(0xFFD8DDE5)) {
+                    NavigationBarItem(false, { tab = PhoneTab.RECENTS; selectedContact = null; selectedCall = null },
+                        icon = { Icon(Icons.Default.History, null) }, label = { Text(uiText("خانه")) },
+                        colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFFE6EDF7), selectedTextColor = Color(0xFFE6EDF7), indicatorColor = Color(0xFF3B4B5D), unselectedIconColor = Color(0xFFBBC3CE), unselectedTextColor = Color(0xFFBBC3CE)))
+                    NavigationBarItem(true, { tab = PhoneTab.KEYPAD; selectedContact = null; selectedCall = null },
+                        icon = { Icon(Icons.Default.Call, null) }, label = { Text(uiText("شماره‌گیر")) },
+                        colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFFE6EDF7), selectedTextColor = Color(0xFFE6EDF7), indicatorColor = Color(0xFF3B4B5D), unselectedIconColor = Color(0xFFBBC3CE), unselectedTextColor = Color(0xFFBBC3CE)))
+                }
+            } else {
+                NavigationBar(containerColor = Color.White) {
+                    NavigationBarItem(tab == PhoneTab.KEYPAD, { tab = PhoneTab.KEYPAD; selectedContact = null; selectedCall = null }, icon = { Icon(Icons.Default.Call, null) }, label = { Text(uiText("شماره‌گیر")) })
+                    NavigationBarItem(tab == PhoneTab.RECENTS, { tab = PhoneTab.RECENTS; selectedContact = null; selectedCall = null }, icon = { Icon(Icons.Default.History, null) }, label = { Text(uiText("تماس‌ها")) })
+                    NavigationBarItem(tab == PhoneTab.CONTACTS, { tab = PhoneTab.CONTACTS; selectedContact = null; selectedCall = null }, icon = { Icon(Icons.Default.Contacts, null) }, label = { Text(uiText("مخاطبین")) })
+                }
+            }
         }
-    }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 14.dp)) {
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)
+            .then(if (tab == PhoneTab.KEYPAD && selectedContact == null && selectedCall == null) Modifier else Modifier.padding(horizontal = 20.dp, vertical = 14.dp))) {
+            if (!(tab == PhoneTab.KEYPAD && selectedContact == null && selectedCall == null)) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -797,13 +815,13 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         DropdownMenuItem(text = { Text(uiText("به‌روزرسانی")) }, onClick = { topMenuExpanded = false; onRefresh() })
                         DropdownMenuItem(text = { Text(uiText("یادآوری‌ها")) }, onClick = { topMenuExpanded = false; showReminders = true })
                         DropdownMenuItem(text = { Text(uiText("شماره‌های مسدود")) }, onClick = { topMenuExpanded = false; showBlockedNumbers = true })
-                        DropdownMenuItem(text = { Text(uiText("ساخت نسخه پشتیبان")) }, onClick = { topMenuExpanded = false; backupDialogMode = "export"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
-                        DropdownMenuItem(text = { Text(uiText("بازیابی نسخه پشتیبان")) }, onClick = { topMenuExpanded = false; backupDialogMode = "import"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
+                        DropdownMenuItem(text = { Text(uiText("ساخت نسخه پشتیبان")) }, onClick = { topMenuExpanded = false; backupDialogMode = "export"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })                        DropdownMenuItem(text = { Text(uiText("بازیابی نسخه پشتیبان")) }, onClick = { topMenuExpanded = false; backupDialogMode = "import"; backupPassword = ""; backupConfirmPassword = ""; backupDialogError = null })
                     }
                 }
             }
             Spacer(Modifier.height(12.dp))
-            if (!data.canReadContacts || !data.canReadCalls) {
+            }
+            if (!(tab == PhoneTab.KEYPAD && selectedContact == null && selectedCall == null) && (!data.canReadContacts || !data.canReadCalls)) {
                 Surface(color = Color(0xFFEAF2EE), shape = RoundedCornerShape(16.dp)) {
                     Row(Modifier.fillMaxWidth().clickable(onClick = onRequestPermissions).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(uiText("برای نمایش مخاطبین و تماس‌ها، دسترسی‌های لازم را فعال کنید."), Modifier.weight(1f), fontSize = 12.sp)
@@ -851,72 +869,68 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                 )
             } else when (tab) {
                 PhoneTab.KEYPAD -> BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                    val keyHeight = ((maxHeight - 205.dp) / 4).coerceIn(44.dp, 66.dp)
-                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            Text(number.ifEmpty { uiText("شماره را وارد کنید") },
-                                Modifier.fillMaxWidth().height(48.dp).padding(vertical = 7.dp),
-                                textAlign = TextAlign.Center, fontSize = if (number.isEmpty()) 17.sp else 27.sp,
-                                color = if (number.isEmpty()) Color(0xFF9999A2) else Color(0xFF202027),
-                                fontWeight = FontWeight.Medium, maxLines = 1)
-                        }
-                        val suggestions = if (number.isBlank()) frequent else matches
-                        if (suggestions.isNotEmpty()) {
-                            Row(Modifier.fillMaxWidth().height(54.dp).horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                suggestions.forEach { contact ->
-                                    Surface(onClick = { selectedContact = contact }, color = Color.White,
-                                        shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE9ECEF))) {
-                                        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            ContactAvatar(contact.photoUri, contact.name, 30)
-                                            Spacer(Modifier.width(7.dp))
-                                            Text(contact.name, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                                        }
-                                    }
-                                }
-                            }
-                        } else if (number.isNotBlank()) {
-                            Text(uiText("مخاطبی با این شماره پیدا نشد"), Modifier.height(30.dp).padding(top = 5.dp),
-                                color = Color(0xFF9999A2), fontSize = 11.sp)
-                        } else Spacer(Modifier.height(8.dp))
-                        val keys = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("*", "0", "#"))
-                        val keyLetters = mapOf("2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ")
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            Surface(Modifier.fillMaxWidth().weight(1f), color = Color.White,
-                                shape = RoundedCornerShape(26.dp), shadowElevation = 1.dp) {
-                                Column(Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 7.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally) {
-                                    keys.forEach { row ->
-                                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                            row.forEach { key ->
-                                                Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 2.dp)
-                                                    .background(Color(0xFFF4F6F7), CircleShape)
-                                                    .combinedClickable(onClick = { number += key.toLatinDigit() },
-                                                        onLongClick = { if (key == "0") number += "+" }),
-                                                    contentAlignment = Alignment.Center) {
-                                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                                        Text(key, fontSize = 24.sp, fontWeight = FontWeight.Medium, color = Color(0xFF202027))
-                                                        keyLetters[key]?.let { Text(it, fontSize = 8.sp, letterSpacing = 1.4.sp, color = Color(0xFF92929A)) }
-                                                    }
+                    val panelHeight = (maxHeight * 0.60f).coerceIn(410.dp, 500.dp)
+                    val suggestions = if (number.isBlank()) frequent else matches
+                    Column(Modifier.fillMaxSize()) {
+                        Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 8.dp)) {
+                            Text(uiText("پیشنهادها"), Modifier.padding(start = 16.dp, bottom = 12.dp), color = Color(0xFF9FC7FF), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            if (suggestions.isNotEmpty()) {
+                                LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp), contentPadding = PaddingValues(bottom = 6.dp)) {
+                                    items(suggestions, key = { it.id }) { contact ->
+                                        Surface(Modifier.fillMaxWidth().height(78.dp), color = Color(0xFF262C33), shape = RoundedCornerShape(15.dp), onClick = { selectedContact = contact }) {
+                                            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                val avatarColors = listOf(Color(0xFF9C075C), Color(0xFF854000), Color(0xFF006B79), Color(0xFF6550A5))
+                                                Box(Modifier.size(52.dp).background(avatarColors[contact.name.hashCode().ushr(1) % avatarColors.size], CircleShape), contentAlignment = Alignment.Center) {
+                                                    Text(contact.name.firstOrNull()?.toString() ?: "?", color = Color.White, fontSize = 25.sp)
+                                                }
+                                                Spacer(Modifier.width(15.dp))
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                    Text(contact.name, color = Color(0xFFE4E8EE), fontSize = 16.sp, maxLines = 1)
+                                                    Text(uiText("موبایل") + " " + (contact.numbers.firstOrNull() ?: "").toEnglishDigits(), color = Color(0xFFB7BEC8), fontSize = 13.sp, maxLines = 1)
+                                                }
+                                                IconButton(onClick = { onDial(contact.numbers.firstOrNull().orEmpty()) }) {
+                                                    Icon(Icons.Default.Call, uiText("تماس"), tint = Color(0xFFBFC7D2), modifier = Modifier.size(23.dp))
                                                 }
                                             }
                                         }
                                     }
                                 }
-                            }
+                            } else if (number.isNotBlank()) {
+                                Text(uiText("مخاطبی با این شماره پیدا نشد"), Modifier.fillMaxWidth().padding(top = 24.dp), color = Color(0xFF9CA5B1), fontSize = 13.sp, textAlign = TextAlign.Center)
+                            } else Spacer(Modifier.weight(1f))
                         }
-                        Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { if (number.isNotEmpty()) number = number.dropLast(1) }) {
-                                Icon(Icons.Default.Backspace, uiText("پاک کردن"), tint = Color(0xFF777780))
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Surface(Modifier.fillMaxWidth().height(panelHeight), color = Color(0xFF252B32), shape = RoundedCornerShape(topStart = 25.dp, topEnd = 25.dp), shadowElevation = 8.dp) {
+                                Column(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Spacer(Modifier.weight(1f))
+                                        Text(number.toEnglishDigits(), Modifier.weight(7f), textAlign = TextAlign.Center, color = Color(0xFFE9EDF2), fontSize = if (number.isEmpty()) 22.sp else 26.sp, maxLines = 1)
+                                        IconButton(onClick = { if (number.isNotEmpty()) number = number.dropLast(1) }, modifier = Modifier.weight(1f)) {
+                                            Icon(Icons.Default.Backspace, uiText("پاک کردن"), tint = Color(0xFF8F98A4))
+                                        }
+                                    }
+                                    val keys = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("*", "0", "#"))
+                                    val letters = mapOf("1" to "•", "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ", "0" to "+")
+                                    keys.forEach { row ->
+                                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                            row.forEach { key ->
+                                                Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 3.dp).background(Color(0xFF101419), RoundedCornerShape(50))
+                                                    .combinedClickable(onClick = { number += key.toLatinDigit() }, onLongClick = { if (key == "0") number += "+" }),
+                                                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                                    Text(key, color = Color(0xFFE5E9EF), fontSize = 27.sp)
+                                                    letters[key]?.let { Text(it, color = Color(0xFFC0C6CE), fontSize = 10.sp, letterSpacing = 0.5.sp) }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Button(onClick = { onDial(number) }, enabled = number.isNotBlank(), modifier = Modifier.padding(top = 7.dp).width(150.dp).height(66.dp), shape = RoundedCornerShape(50),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF59BC79), contentColor = Color(0xFF14251B), disabledContainerColor = Color(0xFF3B7750), disabledContentColor = Color(0xFFB7C9BC))) {
+                                        Icon(Icons.Default.Call, uiText("تماس"), modifier = Modifier.size(22.dp))
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(uiText("تماس"), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                                    }
+                                }
                             }
-                            Spacer(Modifier.width(25.dp))
-                            Button(onClick = { onDial(number) }, enabled = number.isNotBlank(),
-                                modifier = Modifier.size(56.dp), shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A765))) {
-                                Icon(Icons.Default.Call, uiText("تماس"), tint = Color.White)
-                            }
-                            Spacer(Modifier.width(81.dp))
                         }
                     }
                 }
@@ -1197,8 +1211,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    when {
+                TextButton(onClick = {                    when {
                         backupPassword.length < 8 -> backupDialogError = uiText("رمز باید حداقل ۸ نویسه باشد.")
                         mode == "export" && backupPassword != backupConfirmPassword -> backupDialogError = uiText("تکرار رمز با رمز اصلی یکسان نیست.")
                         else -> {
@@ -1697,10 +1710,4 @@ private fun EmptySection(title: String, subtitle: String) {
         Spacer(Modifier.height(8.dp))
         Text(subtitle, color = Color(0xFF888891), textAlign = TextAlign.Center, fontSize = 13.sp)
     }
-}
-
-private fun String.toLatinDigit(): String = when (this) {
-    "۱" -> "1"; "۲" -> "2"; "۳" -> "3"; "۴" -> "4"; "۵" -> "5"
-    "۶" -> "6"; "۷" -> "7"; "۸" -> "8"; "۹" -> "9"; "۰" -> "0"
-    else -> this.toEnglishDigits()
 }
