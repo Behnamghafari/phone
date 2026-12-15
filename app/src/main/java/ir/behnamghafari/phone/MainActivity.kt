@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 
-private var useEnglishUi: Boolean = false
+internal var useEnglishUi: Boolean = false
 
 private val phoneTranslations = mapOf(
     "همه" to "All",
@@ -182,7 +182,7 @@ private val phoneTranslations = mapOf(
     "درخواست دسترسی" to "Grant access"
 )
 
-private fun uiText(value: String): String = if (useEnglishUi) {
+internal fun uiText(value: String): String = if (useEnglishUi) {
     phoneTranslations.entries.sortedByDescending { it.key.length }
         .fold(value) { result, entry -> result.replace(entry.key, entry.value) }
 } else value
