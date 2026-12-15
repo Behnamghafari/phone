@@ -13,14 +13,14 @@ class PhoneCallScreeningService : CallScreeningService() {
         val number = details.handle?.schemeSpecificPart.orEmpty()
         val blocked = number.isNotBlank() && BlockedNumberStore.isBlocked(this, number)
         val response = if (blocked) {
-            CallResponse.Builder()
+            CallScreeningService.CallResponse.Builder()
                 .setDisallowCall(true)
                 .setRejectCall(true)
                 .setSkipCallLog(false)
                 .setSkipNotification(true)
                 .build()
         } else {
-            CallResponse.Builder().build()
+            CallScreeningService.CallResponse.Builder().build()
         }
         respondToCall(details, response)
     }
