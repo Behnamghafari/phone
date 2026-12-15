@@ -181,9 +181,15 @@ object PhoneBackupStore {
             val number = item.optString("number")
             val date = item.optLong("date")
             val type = item.optInt("type", -1)
-            val match = currentData.calls.minByOrNull { call ->
-                if (PhoneNumberMatcher.normalize(call.number) == number && call.type == type) kotlin.math.abs(call.dateMillis - date) else Long.MAX_VALUE
-            }?.takeIf { PhoneNumberMatcher.normalize(it.number) == number && it.type == type && kotlin.math.abs(it.dateMillis - date) <= 60_000L }
+            if (number.isBlank()) continue
+            val candidates = currentData.calls.filter { call ->
+                PhoneNumberMatcher.normalize(call.number) == number &&
+                    call.type == type &&
+                    kotlin.math.abs(call.dateMillis - date) <= 60_000L
+            }
+            // Avoid attaching a private note to the wrong call when several calls
+            // to the same number happened close together.
+            val match = candidates.singleOrNull()
             if (match != null) {
                 restoredCallNotes.put(match.id.toString(), item.optString("note"))
                 callNotesCount++
