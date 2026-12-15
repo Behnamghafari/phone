@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
     private var favoriteIds: Set<Long> = emptySet()
         private set
     private var contactCategories: Map<Long, Set<String>> = emptyMap()
+    private var spamNumbers by mutableStateOf(SpamNumberStore.read(this))
     private val permissionsLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshPhoneData() }
     private var pendingWriteAction: (() -> Unit)? = null
     private val writeContactsLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -82,7 +83,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF176B50), background = Color(0xFFF6F7F8), surface = Color.White)) {
-                    PhoneHome(phoneData, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
+                    PhoneHome(phoneData, spamNumbers, ::toggleSpamNumber, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
                 }
             }
         }
@@ -213,7 +214,15 @@ class MainActivity : ComponentActivity() {
         refreshPhoneData()
     }
 
+    private fun toggleSpamNumber(number: String) {
+        val normalized = PhoneNumberMatcher.normalize(number)
+        if (normalized.isBlank()) return
+        spamNumbers = SpamNumberStore.toggle(this, normalized)
+        Toast.makeText(this, if (normalized in spamNumbers) "شماره به فهرست مزاحم‌ها اضافه شد" else "گزارش مزاحمت لغو شد", Toast.LENGTH_SHORT).show()
+    }
+
     private fun refreshPhoneData() {
+        spamNumbers = SpamNumberStore.read(this)
         favoriteIds = getSharedPreferences("phone_local", Context.MODE_PRIVATE)
             .getStringSet("favorite_contact_ids", emptySet()).orEmpty()
             .mapNotNull { it.toLongOrNull() }.toSet()
@@ -257,7 +266,7 @@ private enum class CallFilter(val title: String, val type: Int?) {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
+private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, onToggleSpam: (String) -> Unit, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
     var tab by remember { mutableStateOf(PhoneTab.KEYPAD) }
     var number by remember { mutableStateOf("") }
     var contactQuery by remember { mutableStateOf("") }
@@ -461,8 +470,16 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
                                             Text(latest.typeLabel + "  •  " + latest.dateLabel + if (calls.size > 1) "  •  " + calls.size + " تماس" else "",
                                                 color = Color(0xFF85858E), fontSize = 12.sp)
                                             if (latest.name != null) Text(latest.number, color = Color(0xFF85858E), fontSize = 12.sp)
+                                            if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) {
+                                                Text("⚠ شماره گزارش‌شده به‌عنوان مزاحم", color = Color(0xFFD64545), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            }
                                         }
-                                        IconButton(onClick = { onDial(latest.number) }) { Icon(Icons.Default.Call, "تماس مجدد", tint = Color(0xFF20A66A)) }
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            IconButton(onClick = { onDial(latest.number) }) { Icon(Icons.Default.Call, "تماس مجدد", tint = Color(0xFF20A66A)) }
+                                            TextButton(onClick = { onToggleSpam(latest.number) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                                                Text(if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) "لغو گزارش" else "گزارش مزاحم", fontSize = 10.sp, color = if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) Color(0xFF777780) else Color(0xFFD64545))
+                                            }
+                                        }
                                     }
                                     if (expandedGroup == key && calls.size > 1) {
                                         HorizontalDivider(color = Color(0xFFF0F0F2))
