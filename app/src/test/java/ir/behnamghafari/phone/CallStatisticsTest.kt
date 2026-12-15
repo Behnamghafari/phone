@@ -75,6 +75,27 @@ class CallStatisticsTest {
     }
 
     @Test
+    fun missedCallCountRespectsTodayAndExcludesFutureEntries() {
+        val now = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 14)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val calls = listOf(
+            call(1, "09120000001", CallLog.Calls.MISSED_TYPE, now - 60_000),
+            call(2, "09120000002", CallLog.Calls.MISSED_TYPE, now - 120_000),
+            call(3, "09120000003", CallLog.Calls.MISSED_TYPE, now - 2 * 24 * 60 * 60 * 1000L),
+            call(4, "09120000004", CallLog.Calls.MISSED_TYPE, now + 60_000)
+        )
+
+        val stats = calculateCallStatistics(calls, CallStatsPeriod.TODAY, now)
+
+        assertEquals(2, stats.missed)
+        assertEquals(2, stats.total)
+    }
+
+    @Test
     fun formatsLongCallDurations() {
         assertEquals("2 ساعت و 5 دقیقه", formatCallDuration(7500))
         assertEquals("3 دقیقه", formatCallDuration(180))

@@ -675,6 +675,8 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
     var tab by remember { mutableStateOf(PhoneTab.KEYPAD) }
     var number by remember { mutableStateOf("") }
     var contactQuery by remember { mutableStateOf("") }
+    var contactSearchVisible by remember { mutableStateOf(false) }
+    var recentFiltersExpanded by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(CallFilter.ALL) }
     var expandedGroup by remember { mutableStateOf<String?>(null) }
     var statsPeriod by remember { mutableStateOf(CallStatsPeriod.TODAY) }
@@ -773,7 +775,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
     val statsStart = callStatsStartMillis(statsPeriod)
     val groups = remember(data.calls, filter, statsNumberFilter, statsScopeActive, statsStart) {
         data.calls.filter { (filter.type == null || it.type == filter.type) &&
-            (!statsScopeActive || it.dateMillis >= statsStart) &&
+            (!statsScopeActive || (it.dateMillis >= statsStart && it.dateMillis <= System.currentTimeMillis())) &&
             (statsNumberFilter == null || PhoneNumberMatcher.normalize(it.number) == statsNumberFilter?.number) }
             .groupBy { PhoneNumberMatcher.normalize(it.number).ifBlank { "unknown-" + it.id } }
             .map { entry -> entry.key to entry.value.sortedByDescending { it.dateMillis } }
@@ -825,7 +827,12 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     }
                 }
                 Surface(shape = CircleShape, color = Color(0xFF262C33), onClick = {
-                    if (selectedCall != null) selectedCall = null else if (selectedContact != null) selectedContact = null else { tab = PhoneTab.CONTACTS; contactQuery = "" }
+                    when {
+                        selectedCall != null -> selectedCall = null
+                        selectedContact != null -> selectedContact = null
+                        tab == PhoneTab.CONTACTS -> contactSearchVisible = !contactSearchVisible
+                        else -> { tab = PhoneTab.CONTACTS; contactSearchVisible = true }
+                    }
                 }) {
                     Icon(if (selectedCall != null || selectedContact != null) Icons.Default.ArrowBack else Icons.Default.Search, uiText("جست‌وجو"), Modifier.padding(11.dp), tint = Color(0xFFB7BEC8))
                 }
@@ -967,6 +974,9 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                     Text(uiText("تماس‌های اخیر"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
                                     Text(uiText("مرور تماس‌ها و ارتباطات"), fontSize = 11.sp, color = Color(0xFF9CA5B1))
                                 }
+                                TextButton(onClick = { recentFiltersExpanded = !recentFiltersExpanded }) {
+                                    Text(if (recentFiltersExpanded) uiText("بستن فیلتر") else uiText("فیلتر"), fontSize = 11.sp)
+                                }
                                 Box {
                                     Surface(shape = CircleShape, color = Color(0xFF303740), onClick = { backupMenuExpanded = true }) {
                                         Icon(Icons.Default.MoreVert, uiText("پشتیبان‌گیری و بازیابی"), Modifier.padding(9.dp), tint = Color(0xFFB7BEC8))
@@ -1013,10 +1023,12 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         }
                     }
                     Spacer(Modifier.height(5.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        CallFilter.entries.forEach { item ->
-                            FilterChip(selected = filter == item, onClick = { filter = item; statsNumberFilter = null; statsScopeActive = false; expandedGroup = null },
-                                label = { Text(uiText(item.title), fontSize = 10.sp) }, modifier = Modifier.weight(1f))
+                    if (recentFiltersExpanded) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            CallFilter.entries.forEach { item ->
+                                FilterChip(selected = filter == item, onClick = { filter = item; statsNumberFilter = null; statsScopeActive = true; expandedGroup = null },
+                                    label = { Text(uiText(item.title), fontSize = 10.sp) }, modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                     Spacer(Modifier.height(6.dp))
@@ -1155,6 +1167,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         FilterChip(selected = contactFilter == "no_phone", onClick = { contactFilter = if (contactFilter == "no_phone") "all" else "no_phone" }, label = { Text(uiText("بدون شماره"), fontSize = 11.sp) })
                         FilterChip(selected = contactFilter == "incomplete", onClick = { contactFilter = if (contactFilter == "incomplete") "all" else "incomplete" }, label = { Text(uiText("بدون اطلاعات تکمیلی"), fontSize = 11.sp) })
                     }
+                    if (contactSearchVisible) {
                     Spacer(Modifier.height(8.dp))
                     Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(16.dp)) {
                     OutlinedTextField(
@@ -1174,6 +1187,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                             focusedLeadingIconColor = Color(0xFF9FC7FF), unfocusedLeadingIconColor = Color(0xFF9CA5B1)
                         )
                     )
+                    }
                     }
                     if (availableCategories.isNotEmpty()) {
                         Spacer(Modifier.height(7.dp))
