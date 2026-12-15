@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF176B50), background = Color(0xFFF6F7F8), surface = Color.White)) {
-                    PhoneHome(phoneData, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber)
+                    PhoneHome(phoneData, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram)
                 }
             }
         }
@@ -73,6 +73,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun sendSms(number: String) {
+        if (number.isNotBlank()) startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)))
+    }
+    private fun internationalNumber(number: String): String {
+        val digits = PhoneNumberMatcher.normalize(number)
+        return when {
+            digits.startsWith("00") -> digits.drop(2)
+            digits.startsWith("0") -> "98" + digits.drop(1)
+            else -> digits
+        }
+    }
+    private fun openWhatsApp(number: String) {
+        val digits = internationalNumber(number)
+        if (digits.isNotBlank()) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits")))
+    }
+    private fun openTelegram(number: String) {
+        val digits = internationalNumber(number)
+        if (digits.isBlank()) return
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?phone=$digits")))
+        } catch (_: android.content.ActivityNotFoundException) {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/+$digits")))
+        }
+    }
     private fun requestPhonePermissions() {
         val needed = buildList {
             if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.READ_CONTACTS)
@@ -118,12 +142,13 @@ private enum class CallFilter(val title: String, val type: Int?) {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit) {
+private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit) {
     var tab by remember { mutableStateOf(PhoneTab.KEYPAD) }
     var number by remember { mutableStateOf("") }
     var contactQuery by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(CallFilter.ALL) }
     var expandedGroup by remember { mutableStateOf<String?>(null) }
+    var selectedContact by remember { mutableStateOf<PhoneContact?>(null) }
 
     val matches = remember(data.contacts, number) {
         if (number.isBlank()) emptyList() else data.contacts.filter { PhoneNumberMatcher.matches(it.name, it.number, number) }.take(5)
@@ -152,9 +177,15 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("تلفن", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17171B))
-                Surface(shape = CircleShape, color = Color.White, onClick = onRefresh) {
-                    Icon(Icons.Default.Search, "به‌روزرسانی", Modifier.padding(12.dp), tint = Color(0xFF45454D))
+                Text(selectedContact?.name ?: "تلفن", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17171B))
+                if (selectedContact != null) {
+                    Surface(shape = CircleShape, color = Color.White, onClick = { selectedContact = null }) {
+                        Text("‹", Modifier.padding(horizontal = 15.dp, vertical = 5.dp), fontSize = 27.sp, color = Color(0xFF45454D))
+                    }
+                } else {
+                    Surface(shape = CircleShape, color = Color.White, onClick = onRefresh) {
+                        Icon(Icons.Default.Search, "به‌روزرسانی", Modifier.padding(12.dp), tint = Color(0xFF45454D))
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -167,7 +198,17 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            when (tab) {
+            if (selectedContact != null) {
+                val currentContact = selectedContact!!
+                ContactDetails(
+                    contact = currentContact,
+                    calls = data.calls.filter { PhoneNumberMatcher.normalize(it.number) == PhoneNumberMatcher.normalize(currentContact.number) }.take(5),
+                    onCall = { onDial(currentContact.number) },
+                    onSms = { onSms(currentContact.number) },
+                    onWhatsApp = { onWhatsApp(currentContact.number) },
+                    onTelegram = { onTelegram(currentContact.number) }
+                )
+            } else when (tab) {
                 PhoneTab.KEYPAD -> Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(number.ifEmpty { "شماره را وارد کنید" }, Modifier.fillMaxWidth().padding(vertical = 9.dp), textAlign = TextAlign.Center,
                         fontSize = if (number.isEmpty()) 17.sp else 28.sp, color = if (number.isEmpty()) Color(0xFF9999A2) else Color(0xFF202027),
@@ -180,14 +221,14 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
                         }
                         Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp)) {
-                                frequent.forEach { ContactRow(it) { onDial(it.number) } }
+                                frequent.forEach { ContactRow(it, onOpen = { selectedContact = it }, onCall = { onDial(it.number) }) }
                             }
                         }
                         Spacer(Modifier.height(7.dp))
                     } else if (matches.isNotEmpty()) {
                         Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp)) {
-                                matches.forEach { ContactRow(it) { onDial(it.number) } }
+                                matches.forEach { ContactRow(it, onOpen = { selectedContact = it }, onCall = { onDial(it.number) }) }
                             }
                         }
                         Spacer(Modifier.height(7.dp))
@@ -271,7 +312,7 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
                     Spacer(Modifier.height(8.dp))
                     if (!data.canReadContacts) PermissionEmpty("برای دیدن دفترچه تلفن، دسترسی مخاطبین را فعال کنید.", onRequestPermissions)
                     else if (contacts.isEmpty()) EmptySection("مخاطبی پیدا نشد", "نام یا شماره دیگری را جست‌وجو کنید.")
-                    else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(contacts, key = { it.id }) { ContactRow(it) { onDial(it.number) } } }
+                    else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(contacts, key = { it.id }) { ContactRow(it, onOpen = { selectedContact = it }, onCall = { onDial(it.number) }) } }
                 }
             }
         }
@@ -279,8 +320,8 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
 }
 
 @Composable
-private fun ContactRow(contact: PhoneContact, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).background(Color(0xFFE7F1EC), CircleShape), contentAlignment = Alignment.Center) {
             Text(contact.name.firstOrNull()?.toString() ?: "؟", color = Color(0xFF176B50), fontWeight = FontWeight.Bold, fontSize = 18.sp)
         }
@@ -289,7 +330,71 @@ private fun ContactRow(contact: PhoneContact, onClick: () -> Unit) {
             Text(contact.name, fontWeight = FontWeight.SemiBold, color = Color(0xFF222229))
             Text(contact.number, color = Color(0xFF85858E), fontSize = 12.sp)
         }
-        Icon(Icons.Default.Call, "تماس", tint = Color(0xFF20A66A))
+        IconButton(onClick = onCall) { Icon(Icons.Default.Call, "تماس", tint = Color(0xFF20A66A)) }
+    }
+}
+
+@Composable
+private fun ContactDetails(
+    contact: PhoneContact,
+    calls: List<RecentCall>,
+    onCall: () -> Unit,
+    onSms: () -> Unit,
+    onWhatsApp: () -> Unit,
+    onTelegram: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Spacer(Modifier.height(20.dp))
+        Box(Modifier.align(Alignment.CenterHorizontally).size(92.dp).background(Color(0xFFE4F0E9), CircleShape), contentAlignment = Alignment.Center) {
+            Text(contact.name.firstOrNull()?.toString() ?: "؟", fontSize = 38.sp, fontWeight = FontWeight.Bold, color = Color(0xFF176B50))
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(contact.name, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text(contact.number, Modifier.fillMaxWidth().padding(top = 5.dp), textAlign = TextAlign.Center, color = Color(0xFF777780), fontSize = 16.sp)
+        Spacer(Modifier.height(22.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            DetailAction("تماس", "☎", Modifier.weight(1f), onCall)
+            DetailAction("پیامک", "✉", Modifier.weight(1f), onSms)
+            DetailAction("WhatsApp", "W", Modifier.weight(1f), onWhatsApp)
+            DetailAction("Telegram", "➤", Modifier.weight(1f), onTelegram)
+        }
+        Spacer(Modifier.height(24.dp))
+        Text("اطلاعات تماس", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(9.dp))
+        Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(15.dp)) {
+                Text("شماره تلفن", color = Color(0xFF888891), fontSize = 12.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(contact.number, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+        if (calls.isNotEmpty()) {
+            Spacer(Modifier.height(22.dp))
+            Text("تماس‌های اخیر با این مخاطب", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                    calls.forEachIndexed { index, call ->
+                        if (index > 0) HorizontalDivider(color = Color(0xFFF0F0F2))
+                        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                            Text(call.typeLabel, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                            Text(call.dateLabel, color = Color(0xFF85858E), fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailAction(title: String, symbol: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(52.dp).background(Color(0xFFE7F1EC), CircleShape), contentAlignment = Alignment.Center) {
+            Text(symbol, color = Color(0xFF176B50), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(title, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
