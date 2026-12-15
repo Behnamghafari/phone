@@ -570,6 +570,9 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                             Text(latest.typeLabel + "  •  " + latest.dateLabel + if (calls.size > 1) "  •  " + calls.size + " تماس" else "",
                                                 color = Color(0xFF85858E), fontSize = 12.sp)
                                             if (latest.name != null) Text(latest.number, color = Color(0xFF85858E), fontSize = 12.sp)
+                                            if (PhoneNumberMatcher.normalize(latest.number) in blockedNumbers) {
+                                                Text("شماره در فهرست مسدودهاست", color = Color(0xFFD04B4B), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            }
                                             if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) {
                                                 Text("⚠ شماره گزارش‌شده به‌عنوان مزاحم", color = Color(0xFFD64545), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                             }
