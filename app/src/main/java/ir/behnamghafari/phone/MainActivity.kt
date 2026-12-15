@@ -568,13 +568,17 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         Text("مخاطبی با این شماره پیدا نشد", color = Color(0xFF9999A2), fontSize = 12.sp)
                     }
                     val keys = listOf(listOf("۱", "۲", "۳"), listOf("۴", "۵", "۶"), listOf("۷", "۸", "۹"), listOf("*", "۰", "#"))
-                    keys.forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            row.forEach { key ->
-                                Box(Modifier.weight(1f).padding(vertical = 3.dp).size(64.dp).background(Color.White, CircleShape)
-                                    .combinedClickable(onClick = { number += key.toLatinDigit() }, onLongClick = { if (key == "۰") number += "+" }),
-                                    contentAlignment = Alignment.Center) {
-                                    Text(key, fontSize = 26.sp, color = Color(0xFF222229))
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            keys.forEach { row ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    row.forEach { key ->
+                                        Box(Modifier.weight(1f).padding(vertical = 3.dp).size(64.dp).background(Color.White, CircleShape)
+                                            .combinedClickable(onClick = { number += key.toLatinDigit() }, onLongClick = { if (key == "۰") number += "+" }),
+                                            contentAlignment = Alignment.Center) {
+                                            Text(key, fontSize = 26.sp, color = Color(0xFF222229))
+                                        }
+                                    }
                                 }
                             }
                         }
