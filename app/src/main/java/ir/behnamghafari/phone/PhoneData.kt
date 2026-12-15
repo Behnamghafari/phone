@@ -87,7 +87,7 @@ object PhoneDataReader {
         val projection = arrayOf(
             ContactsContract.Data.MIMETYPE,
             ContactsContract.Data.DATA1,
-            ContactsContract.Data.DATA2
+            ContactsContract.Data.DATA4
         )
         resolver.query(
             ContactsContract.Data.CONTENT_URI,
@@ -102,7 +102,7 @@ object PhoneDataReader {
                         cursor.getString(1)?.takeIf { it.isNotBlank() }?.let(emails::add)
                     ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE -> {
                         if (company.isBlank()) company = cursor.getString(1).orEmpty()
-                        if (jobTitle.isBlank()) jobTitle = cursor.getString(2).orEmpty()
+                        if (jobTitle.isBlank()) jobTitle = cursor.getString(3).orEmpty()
                     }
                     ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE ->
                         if (address.isBlank()) address = cursor.getString(1).orEmpty()
