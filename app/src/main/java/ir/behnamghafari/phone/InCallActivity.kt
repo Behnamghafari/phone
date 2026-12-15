@@ -93,15 +93,24 @@ private fun InCallScreen(onClose: () -> Unit) {
                 Text(uiText("⚠ این شماره در فهرست تماس‌های مزاحم شماست"), Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Text(if (state.ended) " " else if (state.connectedAt > 0L) String.format(java.util.Locale.US, "%02d:%02d", seconds / 60, seconds % 60) else callStatus,
-            color = Color(0xFFB5C2CA), fontSize = 15.sp)
+        Text(
+            if (state.ended) uiText("تماس پایان یافت")
+            else if (state.connectedAt > 0L) String.format(java.util.Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
+            else callStatus,
+            color = Color(0xFFB5C2CA), fontSize = 15.sp
+        )
 
         if (state.otherCalls.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
             Text(uiText("تماس‌های دیگر"), color = Color(0xFFB5C2CA), fontSize = 12.sp)
             state.otherCalls.forEach { other ->
                 TextButton(onClick = { InCallController.selectCall(other.key) }) {
-                    Text("↔  ${other.displayName.ifBlank { other.number.toEnglishDigits().ifBlank { uiText("تماس دیگر") } }}  ·  ${if (other.state == android.telecom.Call.STATE_HOLDING) uiText("در انتظار") else uiText("فعال")}",
+                    val otherStatus = when (other.state) {
+                        android.telecom.Call.STATE_RINGING -> uiText("تماس ورودی")
+                        android.telecom.Call.STATE_HOLDING -> uiText("در انتظار")
+                        else -> uiText("فعال")
+                    }
+                    Text("↔  ${other.displayName.ifBlank { other.number.toEnglishDigits().ifBlank { uiText("تماس دیگر") } }}  ·  $otherStatus",
                         color = Color.White)
                 }
             }
