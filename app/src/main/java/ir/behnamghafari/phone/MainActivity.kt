@@ -43,12 +43,14 @@ class MainActivity : ComponentActivity() {
     private val permissionsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshPhoneData() }
     private val dialerRoleLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refreshPhoneData() }
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            requestPhonePermissions()
+            refreshPhoneData()
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestDefaultDialerRole()
-        requestPhonePermissions()
         refreshPhoneData()
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
