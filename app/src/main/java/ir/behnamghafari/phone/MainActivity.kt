@@ -675,8 +675,8 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
     var tab by remember { mutableStateOf(PhoneTab.KEYPAD) }
     var number by remember { mutableStateOf("") }
     var contactQuery by remember { mutableStateOf("") }
-    var contactSearchVisible by remember { mutableStateOf(false) }
     var recentFiltersExpanded by remember { mutableStateOf(false) }
+    var recentCallsExpanded by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(CallFilter.ALL) }
     var expandedGroup by remember { mutableStateOf<String?>(null) }
     var statsPeriod by remember { mutableStateOf(CallStatsPeriod.TODAY) }
@@ -737,19 +737,8 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
         counts to latest
     }
     val contacts = remember(data.contacts, contactQuery, selectedCategory, contactFilter, contactSort, showFavoritesOnly, callStats) {
-        val terms = contactQuery.trim().split(Regex("\\s+")).filter(String::isNotBlank)
         val filtered = data.contacts.filter { contact ->
-            val searchable = buildList {
-                add(contact.name)
-                addAll(contact.numbers)
-                addAll(contact.emails)
-                add(contact.company)
-                add(contact.jobTitle)
-                add(contact.address)
-                add(contact.note)
-                addAll(contact.categories)
-            }.joinToString(" ")
-            val matchesQuery = terms.all { term -> PhoneNumberMatcher.matches(searchable, searchable, term) }
+            val matchesQuery = ContactSearch.matches(contact, contactQuery)
             val hasExtraInfo = contact.emails.isNotEmpty() || contact.company.isNotBlank() ||
                 contact.jobTitle.isNotBlank() || contact.address.isNotBlank() || contact.note.isNotBlank() ||
                 contact.categories.isNotEmpty()
@@ -830,7 +819,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     when {
                         selectedCall != null -> selectedCall = null
                         selectedContact != null -> selectedContact = null
-                        tab == PhoneTab.CONTACTS -> contactSearchVisible = !contactSearchVisible
+                        tab == PhoneTab.CONTACTS -> contactQuery = ""
                         else -> { tab = PhoneTab.CONTACTS; contactSearchVisible = true }
                     }
                 }) {
@@ -974,8 +963,16 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                     Text(uiText("تماس‌های اخیر"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
                                     Text(uiText("مرور تماس‌ها و ارتباطات"), fontSize = 11.sp, color = Color(0xFF9CA5B1))
                                 }
-                                TextButton(onClick = { recentFiltersExpanded = !recentFiltersExpanded }) {
-                                    Text(if (recentFiltersExpanded) uiText("بستن فیلتر") else uiText("فیلتر"), fontSize = 11.sp)
+                                if (recentCallsExpanded) {
+                                    TextButton(onClick = { recentFiltersExpanded = !recentFiltersExpanded }) {
+                                        Text(if (recentFiltersExpanded) uiText("بستن فیلتر") else uiText("فیلتر"), fontSize = 11.sp)
+                                    }
+                                }
+                                TextButton(onClick = {
+                                    recentCallsExpanded = !recentCallsExpanded
+                                    if (!recentCallsExpanded) recentFiltersExpanded = false
+                                }) {
+                                    Text(if (recentCallsExpanded) "⌃ " + uiText("بستن") else "⌄ " + uiText("نمایش"), fontSize = 11.sp)
                                 }
                                 Box {
                                     Surface(shape = CircleShape, color = Color(0xFF303740), onClick = { backupMenuExpanded = true }) {
@@ -1005,6 +1002,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                             }
                         }
                     }
+                    if (recentCallsExpanded) {
                     Spacer(Modifier.height(10.dp))
                     if (data.canReadCalls) CallStatisticsPanel(
                         stats = stats,
@@ -1117,6 +1115,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                             }
                         }
                     }
+                    }
                 }
                 PhoneTab.CONTACTS -> {
                     Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(22.dp)) {
@@ -1134,7 +1133,36 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                     Icon(Icons.Default.PersonAdd, uiText("مخاطب جدید"), Modifier.padding(10.dp), tint = Color(0xFF79D49A))
                                 }
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Spacer(Modifier.height(8.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color(0xFF262C33),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = contactQuery,
+                            onValueChange = { contactQuery = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text(uiText("نام، شماره، ایمیل، شرکت، شغل، آدرس یا یادداشت")) },
+                            leadingIcon = { Icon(Icons.Default.Search, null) },
+                            trailingIcon = {
+                                if (contactQuery.isNotEmpty()) IconButton(onClick = { contactQuery = "" }) {
+                                    Icon(Icons.Default.Backspace, uiText("پاک کردن جست‌وجو"))
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color(0xFFE4E8EE),
+                                unfocusedTextColor = Color(0xFFE4E8EE),
+                                focusedBorderColor = Color(0xFF9FC7FF),
+                                unfocusedBorderColor = Color(0xFF46505B),
+                                focusedLeadingIconColor = Color(0xFF9FC7FF),
+                                unfocusedLeadingIconColor = Color(0xFF9CA5B1)
+                            )
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 FilterChip(selected = !showFavoritesOnly, onClick = { showFavoritesOnly = false }, label = { Text(uiText("همه")) })
                                 FilterChip(selected = showFavoritesOnly, onClick = { showFavoritesOnly = true }, label = { Text(uiText("علاقه‌مندی‌ها")) })
                                 Spacer(Modifier.weight(1f))
@@ -1166,28 +1194,6 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         FilterChip(selected = contactFilter == "all", onClick = { contactFilter = "all" }, label = { Text(uiText("همه"), fontSize = 11.sp) })
                         FilterChip(selected = contactFilter == "no_phone", onClick = { contactFilter = if (contactFilter == "no_phone") "all" else "no_phone" }, label = { Text(uiText("بدون شماره"), fontSize = 11.sp) })
                         FilterChip(selected = contactFilter == "incomplete", onClick = { contactFilter = if (contactFilter == "incomplete") "all" else "incomplete" }, label = { Text(uiText("بدون اطلاعات تکمیلی"), fontSize = 11.sp) })
-                    }
-                    if (contactSearchVisible) {
-                    Spacer(Modifier.height(8.dp))
-                    Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(16.dp)) {
-                    OutlinedTextField(
-                        contactQuery, { contactQuery = it },
-                        Modifier.fillMaxWidth(), singleLine = true,
-                        placeholder = { Text(uiText("نام، شماره، ایمیل، شرکت، شغل، آدرس یا یادداشت")) },
-                        leadingIcon = { Icon(Icons.Default.Search, null) },
-                        trailingIcon = {
-                            if (contactQuery.isNotEmpty()) IconButton(onClick = { contactQuery = "" }) {
-                                Icon(Icons.Default.Backspace, uiText("پاک کردن جست‌وجو"))
-                            }
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color(0xFFE4E8EE), unfocusedTextColor = Color(0xFFE4E8EE),
-                            focusedBorderColor = Color(0xFF9FC7FF), unfocusedBorderColor = Color(0xFF46505B),
-                            focusedLeadingIconColor = Color(0xFF9FC7FF), unfocusedLeadingIconColor = Color(0xFF9CA5B1)
-                        )
-                    )
-                    }
                     }
                     if (availableCategories.isNotEmpty()) {
                         Spacer(Modifier.height(7.dp))
@@ -1222,7 +1228,11 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         if (showFavoritesOnly) uiText("مخاطب محبوبی نداری") else uiText("مخاطبی پیدا نشد"),
                         if (showFavoritesOnly) uiText("با ستاره‌دار کردن مخاطبین، آن‌ها را اینجا نگه دار.") else uiText("عبارت جست‌وجو یا دسته‌بندی دیگری را امتحان کن.")
                     )
-                    else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    else LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 12.dp)
+                    ) {
                         items(visibleContacts, key = { it.id }) {
                             ContactRow(it, onOpen = { selectedContact = it }, onCall = { onDial(it.number) }, onToggleFavorite = { onToggleFavorite(it.id) })
                         }
