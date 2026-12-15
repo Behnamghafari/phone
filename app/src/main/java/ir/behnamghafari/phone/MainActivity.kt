@@ -497,7 +497,7 @@ private fun ContactDetails(
 ) {
     var selectedNumber by remember(contact.id) { mutableStateOf(contact.number) }
     Column(
-        Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Surface(
