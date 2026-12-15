@@ -74,6 +74,9 @@ object PhoneNumberMatcher {
     fun matches(name: String, number: String, query: String): Boolean {
         val q = query.trim()
         if (q.isEmpty()) return true
-        return name.contains(q, ignoreCase = true) || normalize(number).contains(normalize(q)) || number.contains(q, ignoreCase = true)
+        val normalizedQuery = normalize(q)
+        return name.contains(q, ignoreCase = true) ||
+            (normalizedQuery.isNotEmpty() && normalize(number).contains(normalizedQuery)) ||
+            number.contains(q, ignoreCase = true)
     }
 }
