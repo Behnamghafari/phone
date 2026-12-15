@@ -35,6 +35,10 @@ object CallRecordingManager {
     private var activeName = ""
     private var startedAt = 0L
 
+    @Suppress("DEPRECATION")
+    private fun createRecorder(context: Context): MediaRecorder =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context) else MediaRecorder()
+
     @Synchronized
     fun start(context: Context, number: String, displayName: String): Boolean {
         if (isRecording) return false
@@ -42,7 +46,7 @@ object CallRecordingManager {
         return try {
             val directory = File(context.filesDir, "call_recordings").apply { mkdirs() }
             val file = File(directory, "${System.currentTimeMillis()}-${UUID.randomUUID()}.m4a")
-            val mediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
+            val mediaRecorder = createRecorder(context)
             mediaRecorder.setAudioSource(MediaRecorder.AudioSource.MIC)
             mediaRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             mediaRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
