@@ -51,7 +51,7 @@ object PhoneBackupStore {
         } finally { spec.clearPassword() }
     }
 
-    fun export(context: Context, data: PhoneData): String {
+    private fun export(context: Context, data: PhoneData): String {
         val root = JSONObject()
             .put("format", FORMAT)
             .put("version", VERSION)
@@ -110,7 +110,7 @@ object PhoneBackupStore {
         return root.toString(2)
     }
 
-    fun restore(context: Context, raw: String, currentData: PhoneData): RestoreSummary {
+    private fun restore(context: Context, raw: String, currentData: PhoneData): RestoreSummary {
         val root = JSONObject(raw)
         require(root.optString("format") == FORMAT) { "این فایل پشتیبان برنامه تلفن نیست." }
         require(root.optInt("version", -1) == VERSION) { "نسخه فایل پشتیبان پشتیبانی نمی‌شود." }
