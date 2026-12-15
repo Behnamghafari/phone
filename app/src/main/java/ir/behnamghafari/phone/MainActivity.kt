@@ -65,6 +65,8 @@ class MainActivity : ComponentActivity() {
         private set
     private var contactCategories: Map<Long, Set<String>> = emptyMap()
     private var spamNumbers by mutableStateOf(SpamNumberStore.read(this))
+    private var callReminders by mutableStateOf(emptyList<CallReminder>())
+    private val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private val permissionsLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshPhoneData() }
     private var pendingWriteAction: (() -> Unit)? = null
     private val writeContactsLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -80,10 +82,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         requestDefaultDialerRole()
         refreshPhoneData()
+        callReminders = CallReminderStore.read(this)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF176B50), background = Color(0xFFF6F7F8), surface = Color.White)) {
-                    PhoneHome(phoneData, spamNumbers, ::toggleSpamNumber, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
+                    PhoneHome(phoneData, spamNumbers, callReminders, ::toggleSpamNumber, ::scheduleCallReminder, ::cancelCallReminder, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
                 }
             }
         }
@@ -214,6 +217,21 @@ class MainActivity : ComponentActivity() {
         refreshPhoneData()
     }
 
+    private fun scheduleCallReminder(number: String, name: String, triggerAt: Long) {
+        if (number.isBlank() || triggerAt <= System.currentTimeMillis()) return
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        runCatching {
+            CallReminderStore.schedule(this, number, name, triggerAt)
+            callReminders = CallReminderStore.read(this)
+            Toast.makeText(this, "یادآوری تماس تنظیم شد", Toast.LENGTH_SHORT).show()
+        }.onFailure { Toast.makeText(this, "تنظیم یادآوری انجام نشد", Toast.LENGTH_LONG).show() }
+    }
+
+    private fun cancelCallReminder(id: Long) {
+        CallReminderStore.cancel(this, id)
+        callReminders = CallReminderStore.read(this)
+    }
+
     private fun toggleSpamNumber(number: String) {
         val normalized = PhoneNumberMatcher.normalize(number)
         if (normalized.isBlank()) return
@@ -266,7 +284,7 @@ private enum class CallFilter(val title: String, val type: Int?) {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, onToggleSpam: (String) -> Unit, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
+private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, callReminders: List<CallReminder>, onToggleSpam: (String) -> Unit, onScheduleReminder: (String, String, Long) -> Unit, onCancelReminder: (Long) -> Unit, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
     var tab by remember { mutableStateOf(PhoneTab.KEYPAD) }
     var number by remember { mutableStateOf("") }
     var contactQuery by remember { mutableStateOf("") }
@@ -282,6 +300,8 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, onToggleSpam: (
     var editorOpen by remember { mutableStateOf(false) }
     var deleteConfirmation by remember { mutableStateOf<PhoneContact?>(null) }
     var showDuplicates by remember { mutableStateOf(false) }
+    var reminderTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var showReminders by remember { mutableStateOf(false) }
 
     val matches = remember(data.contacts, number) {
         if (number.isBlank()) emptyList() else data.contacts.filter { PhoneNumberMatcher.matches(it.name, it.numbers.joinToString(" "), number) }.take(5)
@@ -446,7 +466,11 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, onToggleSpam: (
                     Text("نگه‌داشتن صفر برای واردکردن +", Modifier.fillMaxWidth().padding(top = 5.dp), textAlign = TextAlign.Center, color = Color(0xFF92929A), fontSize = 11.sp)
                 }
                 PhoneTab.RECENTS -> {
-                    Text("تماس‌های اخیر", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("تماس‌های اخیر", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { showReminders = true }) { Text(if (callReminders.isEmpty()) "یادآوری‌ها" else "یادآوری‌ها · " + callReminders.size, fontSize = 12.sp) }
+                    }
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         CallFilter.entries.forEach { item ->
@@ -476,6 +500,9 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, onToggleSpam: (
                                         }
                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                             IconButton(onClick = { onDial(latest.number) }) { Icon(Icons.Default.Call, "تماس مجدد", tint = Color(0xFF20A66A)) }
+                                            TextButton(onClick = { reminderTarget = latest.number to (latest.name ?: latest.number) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                                                Text("یادآوری", fontSize = 10.sp, color = Color(0xFF176B50))
+                                            }
                                             TextButton(onClick = { onToggleSpam(latest.number) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
                                                 Text(if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) "لغو گزارش" else "گزارش مزاحم", fontSize = 10.sp, color = if (PhoneNumberMatcher.normalize(latest.number) in spamNumbers) Color(0xFF777780) else Color(0xFFD64545))
                                             }
