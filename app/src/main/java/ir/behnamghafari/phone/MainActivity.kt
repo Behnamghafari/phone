@@ -397,7 +397,7 @@ class MainActivity : ComponentActivity() {
         callReminders = CallReminderStore.read(this)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides if (useEnglishUi) LayoutDirection.Ltr else LayoutDirection.Rtl) {
-                MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF315FCB), onPrimary = Color(0xFF262C33), secondary = Color(0xFF607DBA), background = Color(0xFF1D2228), surface = Color(0xFF262C33), surfaceVariant = Color(0xFF303740))) {
+                MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF9FC7FF), onPrimary = Color(0xFF14202D), secondary = Color(0xFF9FC7FF), background = Color(0xFF1D2228), onBackground = Color(0xFFE4E8EE), surface = Color(0xFF262C33), onSurface = Color(0xFFE4E8EE), surfaceVariant = Color(0xFF303740), onSurfaceVariant = Color(0xFFB7BEC8))) {
                     PhoneHome(phoneData, spamNumbers, blockedNumbers, screeningRoleHeld, callReminders, privateContactNotes, callNotes, ::exportBackup, ::importBackup, ::toggleSpamNumber, ::toggleBlockedNumber, ::addBlockedNumber, ::removeBlockedNumber, ::requestCallScreeningRole, ::scheduleCallReminder, ::cancelCallReminder, ::savePrivateContactNote, ::saveCallNote, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
                 }
             }
