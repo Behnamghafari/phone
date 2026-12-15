@@ -14,11 +14,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Contacts
@@ -41,13 +44,11 @@ import androidx.core.content.ContextCompat
 class MainActivity : ComponentActivity() {
     var phoneData by mutableStateOf(PhoneData())
         private set
-    private val permissionsLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshPhoneData() }
-    private val dialerRoleLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            requestPhonePermissions()
-            refreshPhoneData()
-        }
+    private val permissionsLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshPhoneData() }
+    private val dialerRoleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        requestPhonePermissions()
+        refreshPhoneData()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,26 +56,20 @@ class MainActivity : ComponentActivity() {
         refreshPhoneData()
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MaterialTheme(colorScheme = lightColorScheme(
-                    primary = Color(0xFF176B50), background = Color(0xFFF6F7F8), surface = Color.White
-                )) {
+                MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF176B50), background = Color(0xFFF6F7F8), surface = Color.White)) {
                     PhoneHome(phoneData, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber)
                 }
             }
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        refreshPhoneData()
-    }
+    override fun onResume() { super.onResume(); refreshPhoneData() }
 
     private fun dialNumber(number: String) {
         if (number.isNotBlank()) {
             val uri = Uri.fromParts("tel", number, null)
-            val canCall = ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
-            val action = if (canCall) Intent.ACTION_CALL else Intent.ACTION_DIAL
-            startActivity(Intent(action, uri))
+            val allowed = ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+            startActivity(Intent(if (allowed) Intent.ACTION_CALL else Intent.ACTION_DIAL, uri))
         }
     }
 
@@ -106,106 +101,177 @@ class MainActivity : ComponentActivity() {
         } else {
             val telecom = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
             if (telecom.defaultDialerPackage != packageName) {
-                val intent = Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
-                    .putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
-                dialerRoleLauncher.launch(intent)
+                dialerRoleLauncher.launch(Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
+                    .putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName))
             }
         }
     }
 }
 
 private enum class PhoneTab { KEYPAD, RECENTS, CONTACTS }
+private enum class CallFilter(val title: String, val type: Int?) {
+    ALL("همه", null),
+    MISSED("از دست‌رفته", android.provider.CallLog.Calls.MISSED_TYPE),
+    INCOMING("ورودی", android.provider.CallLog.Calls.INCOMING_TYPE),
+    OUTGOING("خروجی", android.provider.CallLog.Calls.OUTGOING_TYPE)
+}
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit) {
-    var selectedTab by remember { mutableStateOf(PhoneTab.KEYPAD) }
+    var tab by remember { mutableStateOf(PhoneTab.KEYPAD) }
     var number by remember { mutableStateOf("") }
     var contactQuery by remember { mutableStateOf("") }
-    val matchingContacts = remember(data.contacts, number) {
-        if (number.isBlank()) emptyList() else data.contacts.filter { PhoneNumberMatcher.matches(it.name, it.number, number) }.take(4)
+    var filter by remember { mutableStateOf(CallFilter.ALL) }
+    var expandedGroup by remember { mutableStateOf<String?>(null) }
+
+    val matches = remember(data.contacts, number) {
+        if (number.isBlank()) emptyList() else data.contacts.filter { PhoneNumberMatcher.matches(it.name, it.number, number) }.take(5)
     }
-    val visibleContacts = remember(data.contacts, contactQuery) {
+    val frequent = remember(data.contacts, data.calls) {
+        val counts = data.calls.groupingBy { PhoneNumberMatcher.normalize(it.number) }.eachCount()
+        data.contacts.filter { (counts[PhoneNumberMatcher.normalize(it.number)] ?: 0) > 0 }
+            .sortedByDescending { counts[PhoneNumberMatcher.normalize(it.number)] ?: 0 }.take(4)
+    }
+    val contacts = remember(data.contacts, contactQuery) {
         if (contactQuery.isBlank()) data.contacts else data.contacts.filter { PhoneNumberMatcher.matches(it.name, it.number, contactQuery) }
     }
+    val groups = remember(data.calls, filter) {
+        data.calls.filter { filter.type == null || it.type == filter.type }
+            .groupBy { PhoneNumberMatcher.normalize(it.number).ifBlank { "unknown-" + it.id } }
+            .map { entry -> entry.key to entry.value.sortedByDescending { it.dateMillis } }
+            .sortedByDescending { it.second.firstOrNull()?.dateMillis ?: 0L }
+    }
 
-    Scaffold(
-        containerColor = Color(0xFFF6F7F8),
-        bottomBar = {
-            NavigationBar(containerColor = Color.White) {
-                NavigationBarItem(selectedTab == PhoneTab.KEYPAD, { selectedTab = PhoneTab.KEYPAD }, icon = { Icon(Icons.Default.Call, null) }, label = { Text("شماره‌گیر") })
-                NavigationBarItem(selectedTab == PhoneTab.RECENTS, { selectedTab = PhoneTab.RECENTS }, icon = { Icon(Icons.Default.History, null) }, label = { Text("تماس‌ها") })
-                NavigationBarItem(selectedTab == PhoneTab.CONTACTS, { selectedTab = PhoneTab.CONTACTS }, icon = { Icon(Icons.Default.Contacts, null) }, label = { Text("مخاطبین") })
-            }
+    Scaffold(containerColor = Color(0xFFF6F7F8), bottomBar = {
+        NavigationBar(containerColor = Color.White) {
+            NavigationBarItem(tab == PhoneTab.KEYPAD, { tab = PhoneTab.KEYPAD }, icon = { Icon(Icons.Default.Call, null) }, label = { Text("شماره‌گیر") })
+            NavigationBarItem(tab == PhoneTab.RECENTS, { tab = PhoneTab.RECENTS }, icon = { Icon(Icons.Default.History, null) }, label = { Text("تماس‌ها") })
+            NavigationBarItem(tab == PhoneTab.CONTACTS, { tab = PhoneTab.CONTACTS }, icon = { Icon(Icons.Default.Contacts, null) }, label = { Text("مخاطبین") })
         }
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 16.dp)) {
+    }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("تلفن", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17171B))
                 Surface(shape = CircleShape, color = Color.White, onClick = onRefresh) {
-                    Icon(Icons.Default.Search, contentDescription = "به‌روزرسانی", modifier = Modifier.padding(12.dp), tint = Color(0xFF45454D))
+                    Icon(Icons.Default.Search, "به‌روزرسانی", Modifier.padding(12.dp), tint = Color(0xFF45454D))
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(12.dp))
             if (!data.canReadContacts || !data.canReadCalls) {
                 Surface(color = Color(0xFFEAF2EE), shape = RoundedCornerShape(16.dp)) {
-                    Row(Modifier.fillMaxWidth().clickable(onClick = onRequestPermissions).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("برای نمایش مخاطبین و تماس‌ها، دسترسی‌های لازم را فعال کنید.", Modifier.weight(1f), fontSize = 13.sp)
-                        Text("فعال‌سازی", color = Color(0xFF176B50), fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth().clickable(onClick = onRequestPermissions).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("برای نمایش مخاطبین و تماس‌ها، دسترسی‌های لازم را فعال کنید.", Modifier.weight(1f), fontSize = 12.sp)
+                        Text("فعال‌سازی", color = Color(0xFF176B50), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
             }
-            when (selectedTab) {
-                PhoneTab.KEYPAD -> {
-                    Text(number.ifEmpty { "شماره را وارد کنید" }, Modifier.fillMaxWidth().padding(vertical = 14.dp),
-                        textAlign = TextAlign.Center, fontSize = if (number.isEmpty()) 17.sp else 28.sp,
-                        color = if (number.isEmpty()) Color(0xFF9999A2) else Color(0xFF202027), fontWeight = FontWeight.Medium, maxLines = 1)
-                    if (matchingContacts.isNotEmpty()) {
+            when (tab) {
+                PhoneTab.KEYPAD -> Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(number.ifEmpty { "شماره را وارد کنید" }, Modifier.fillMaxWidth().padding(vertical = 9.dp), textAlign = TextAlign.Center,
+                        fontSize = if (number.isEmpty()) 17.sp else 28.sp, color = if (number.isEmpty()) Color(0xFF9999A2) else Color(0xFF202027),
+                        fontWeight = FontWeight.Medium, maxLines = 1)
+                    if (number.isBlank() && frequent.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("پرتکرارها", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Spacer(Modifier.weight(1f))
+                            Text("بر اساس تاریخچه تماس", color = Color(0xFF9999A2), fontSize = 11.sp)
+                        }
                         Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                                matchingContacts.forEach { item -> ContactRow(item) { onDial(item.number) } }
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp)) {
+                                frequent.forEach { ContactRow(it) { onDial(it.number) } }
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(7.dp))
+                    } else if (matches.isNotEmpty()) {
+                        Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp)) {
+                                matches.forEach { ContactRow(it) { onDial(it.number) } }
+                            }
+                        }
+                        Spacer(Modifier.height(7.dp))
+                    } else if (number.isNotBlank()) {
+                        Text("مخاطبی با این شماره پیدا نشد", color = Color(0xFF9999A2), fontSize = 12.sp)
                     }
                     val keys = listOf(listOf("۱", "۲", "۳"), listOf("۴", "۵", "۶"), listOf("۷", "۸", "۹"), listOf("*", "۰", "#"))
                     keys.forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             row.forEach { key ->
-                                Box(Modifier.weight(1f).padding(vertical = 4.dp).size(68.dp).background(Color.White, CircleShape).clickable { number += key.toLatinDigit() }, contentAlignment = Alignment.Center) {
-                                    Text(key, fontSize = 27.sp, color = Color(0xFF222229))
+                                Box(Modifier.weight(1f).padding(vertical = 3.dp).size(64.dp).background(Color.White, CircleShape)
+                                    .combinedClickable(onClick = { number += key.toLatinDigit() }, onLongClick = { if (key == "۰") number += "+" }),
+                                    contentAlignment = Alignment.Center) {
+                                    Text(key, fontSize = 26.sp, color = Color(0xFF222229))
                                 }
                             }
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(7.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { if (number.isNotEmpty()) number = number.dropLast(1) }) { Icon(Icons.Default.Backspace, "پاک کردن", tint = Color(0xFF777780)) }
                         Spacer(Modifier.width(20.dp))
-                        Button(onClick = { onDial(number) }, enabled = number.isNotBlank(), modifier = Modifier.size(66.dp), shape = CircleShape,
+                        Button(onClick = { onDial(number) }, enabled = number.isNotBlank(), modifier = Modifier.size(64.dp), shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF20B66A))) {
                             Icon(Icons.Default.Call, "تماس", tint = Color.White)
                         }
                         Spacer(Modifier.width(56.dp))
                     }
-                    Text("برای تماس، دکمه سبز را بزنید", Modifier.fillMaxWidth().padding(top = 10.dp), textAlign = TextAlign.Center, color = Color(0xFF92929A), fontSize = 12.sp)
+                    Text("نگه‌داشتن صفر برای واردکردن +", Modifier.fillMaxWidth().padding(top = 5.dp), textAlign = TextAlign.Center, color = Color(0xFF92929A), fontSize = 11.sp)
                 }
                 PhoneTab.RECENTS -> {
                     Text("تماس‌های اخیر", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        CallFilter.entries.forEach { item ->
+                            FilterChip(selected = filter == item, onClick = { filter = item; expandedGroup = null },
+                                label = { Text(item.title, fontSize = 10.sp) }, modifier = Modifier.weight(1f))
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
                     if (!data.canReadCalls) PermissionEmpty("برای دیدن تاریخچه تماس‌ها، دسترسی تماس‌ها را فعال کنید.", onRequestPermissions)
-                    else if (data.calls.isEmpty()) EmptySection("هنوز تماسی ثبت نشده", "تماس‌های اخیر گوشی اینجا نمایش داده می‌شوند.")
-                    else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(data.calls, key = { it.id }) { call -> CallRow(call, onDial) } }
+                    else if (groups.isEmpty()) EmptySection("تماسی پیدا نشد", "در این دسته‌بندی تماسی ثبت نشده است.")
+                    else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(groups, key = { it.first }) { entry ->
+                            val key = entry.first
+                            val calls = entry.second
+                            val latest = calls.first()
+                            Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                                Column {
+                                    Row(Modifier.fillMaxWidth().clickable { expandedGroup = if (expandedGroup == key) null else key }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(latest.name ?: latest.number.ifBlank { "شماره ناشناس" }, fontWeight = FontWeight.SemiBold)
+                                            Text(latest.typeLabel + "  •  " + latest.dateLabel + if (calls.size > 1) "  •  " + calls.size + " تماس" else "",
+                                                color = Color(0xFF85858E), fontSize = 12.sp)
+                                            if (latest.name != null) Text(latest.number, color = Color(0xFF85858E), fontSize = 12.sp)
+                                        }
+                                        IconButton(onClick = { onDial(latest.number) }) { Icon(Icons.Default.Call, "تماس مجدد", tint = Color(0xFF20A66A)) }
+                                    }
+                                    if (expandedGroup == key && calls.size > 1) {
+                                        HorizontalDivider(color = Color(0xFFF0F0F2))
+                                        calls.drop(1).forEach { old ->
+                                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(old.typeLabel, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                                    Text(old.dateLabel, fontSize = 11.sp, color = Color(0xFF85858E))
+                                                }
+                                                IconButton(onClick = { onDial(old.number) }) { Icon(Icons.Default.Call, "تماس مجدد", tint = Color(0xFF20A66A)) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 PhoneTab.CONTACTS -> {
                     Text("مخاطبین", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(contactQuery, { contactQuery = it }, Modifier.fillMaxWidth(), singleLine = true,
                         placeholder = { Text("جست‌وجوی نام یا شماره") }, leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(16.dp))
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     if (!data.canReadContacts) PermissionEmpty("برای دیدن دفترچه تلفن، دسترسی مخاطبین را فعال کنید.", onRequestPermissions)
-                    else if (visibleContacts.isEmpty()) EmptySection("مخاطبی پیدا نشد", "نام یا شماره دیگری را جست‌وجو کنید.")
-                    else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(visibleContacts, key = { it.id }) { item -> ContactRow(item) { onDial(item.number) } } }
+                    else if (contacts.isEmpty()) EmptySection("مخاطبی پیدا نشد", "نام یا شماره دیگری را جست‌وجو کنید.")
+                    else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(contacts, key = { it.id }) { ContactRow(it) { onDial(it.number) } } }
                 }
             }
         }
@@ -214,30 +280,16 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
 
 @Composable
 private fun ContactRow(contact: PhoneContact, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 9.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(42.dp).background(Color(0xFFE7F1EC), CircleShape), contentAlignment = Alignment.Center) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).background(Color(0xFFE7F1EC), CircleShape), contentAlignment = Alignment.Center) {
             Text(contact.name.firstOrNull()?.toString() ?: "؟", color = Color(0xFF176B50), fontWeight = FontWeight.Bold, fontSize = 18.sp)
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f)) {
             Text(contact.name, fontWeight = FontWeight.SemiBold, color = Color(0xFF222229))
-            Text(contact.number, color = Color(0xFF85858E), fontSize = 13.sp)
+            Text(contact.number, color = Color(0xFF85858E), fontSize = 12.sp)
         }
-        Icon(Icons.Default.Call, contentDescription = "تماس با ${contact.name}", tint = Color(0xFF20A66A))
-    }
-}
-
-@Composable
-private fun CallRow(call: RecentCall, onDial: (String) -> Unit) {
-    Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(call.name ?: call.number.ifBlank { "شماره ناشناس" }, fontWeight = FontWeight.SemiBold)
-                Text("${call.typeLabel}  •  ${call.dateLabel}", color = Color(0xFF85858E), fontSize = 12.sp)
-                if (call.name != null) Text(call.number, color = Color(0xFF85858E), fontSize = 12.sp)
-            }
-            IconButton(onClick = { onDial(call.number) }) { Icon(Icons.Default.Call, "تماس مجدد", tint = Color(0xFF20A66A)) }
-        }
+        Icon(Icons.Default.Call, "تماس", tint = Color(0xFF20A66A))
     }
 }
 

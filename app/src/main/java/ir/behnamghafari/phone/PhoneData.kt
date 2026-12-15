@@ -8,7 +8,16 @@ import java.util.Date
 import java.util.Locale
 
 data class PhoneContact(val id: Long, val name: String, val number: String)
-data class RecentCall(val id: Long, val name: String?, val number: String, val typeLabel: String, val dateLabel: String)
+data class RecentCall(
+    val id: Long,
+    val name: String?,
+    val number: String,
+    val type: Int,
+    val typeLabel: String,
+    val dateMillis: Long,
+    val dateLabel: String,
+    val durationSeconds: Long
+)
 data class PhoneData(
     val contacts: List<PhoneContact> = emptyList(),
     val calls: List<RecentCall> = emptyList(),
@@ -25,7 +34,7 @@ object PhoneDataReader {
             ContactsContract.CommonDataKinds.Phone.NUMBER
         )
         resolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, null, null,
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE LOCALIZED ASC")?.use { cursor ->
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE LOCALIZED ASC")?.use { cursor ->
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(0)
                 val name = cursor.getString(1).orEmpty().ifBlank { "بدون نام" }
@@ -38,13 +47,17 @@ object PhoneDataReader {
 
     fun readCalls(resolver: ContentResolver): List<RecentCall> = runCatching {
         val result = mutableListOf<RecentCall>()
-        val projection = arrayOf(CallLog.Calls._ID, CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE)
-        resolver.query(CallLog.Calls.CONTENT_URI, projection, null, null, "${CallLog.Calls.DATE} DESC")?.use { cursor ->
+        val projection = arrayOf(
+            CallLog.Calls._ID, CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER,
+            CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION
+        )
+        resolver.query(CallLog.Calls.CONTENT_URI, projection, null, null, CallLog.Calls.DATE + " DESC")?.use { cursor ->
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(0)
                 val name = cursor.getString(1)?.takeIf { it.isNotBlank() }
                 val number = cursor.getString(2).orEmpty()
-                val typeLabel = when (cursor.getInt(3)) {
+                val type = cursor.getInt(3)
+                val typeLabel = when (type) {
                     CallLog.Calls.INCOMING_TYPE -> "ورودی"
                     CallLog.Calls.OUTGOING_TYPE -> "خروجی"
                     CallLog.Calls.MISSED_TYPE -> "از دست‌رفته"
@@ -52,8 +65,10 @@ object PhoneDataReader {
                     CallLog.Calls.BLOCKED_TYPE -> "مسدودشده"
                     else -> "تماس"
                 }
-                val dateLabel = SimpleDateFormat("yyyy/MM/dd  HH:mm", Locale("fa")).format(Date(cursor.getLong(4)))
-                result += RecentCall(id, name, number, typeLabel, dateLabel)
+                val dateMillis = cursor.getLong(4)
+                val dateLabel = SimpleDateFormat("yyyy/MM/dd  HH:mm", Locale("fa")).format(Date(dateMillis))
+                val durationSeconds = cursor.getLong(5)
+                result += RecentCall(id, name, number, type, typeLabel, dateMillis, dateLabel, durationSeconds)
             }
         }
         result
