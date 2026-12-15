@@ -1312,6 +1312,8 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
     }
 }
 
+}
+
 @Composable
 private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> Unit, onToggleFavorite: () -> Unit) {
     Row(
