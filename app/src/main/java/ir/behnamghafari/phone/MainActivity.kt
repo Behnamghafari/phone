@@ -815,6 +815,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
             if (selectedCall != null) {
                 val currentCall = selectedCall!!
                 CallDetails(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     call = currentCall,
                     contact = data.contacts.firstOrNull { contact -> contact.numbers.any { PhoneNumberMatcher.normalize(it) == PhoneNumberMatcher.normalize(currentCall.number) } },
                     note = callNotes[currentCall.id].orEmpty(),
@@ -1562,6 +1563,7 @@ private fun ContactDetails(
 
 @Composable
 private fun CallDetails(
+    modifier: Modifier = Modifier,
     call: RecentCall,
     contact: PhoneContact?,
     note: String,
@@ -1583,7 +1585,7 @@ private fun CallDetails(
         android.provider.CallLog.Calls.MISSED_TYPE -> uiText("تماس ازدست‌رفته")
         else -> uiText(call.typeLabel)
     }
-    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+    Column(modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(26.dp)) {
             Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
