@@ -434,7 +434,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
         }
     }
     val stats = remember(data.calls, statsPeriod) { calculateCallStatistics(data.calls, statsPeriod) }
-    val statsStart = remember(statsPeriod) { callStatsStartMillis(statsPeriod) }
+    val statsStart = callStatsStartMillis(statsPeriod)
     val groups = remember(data.calls, filter, statsNumberFilter, statsScopeActive, statsStart) {
         data.calls.filter { (filter.type == null || it.type == filter.type) &&
             (!statsScopeActive || it.dateMillis >= statsStart) &&
