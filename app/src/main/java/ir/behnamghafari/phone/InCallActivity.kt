@@ -34,6 +34,7 @@ private val callRed = Color(0xFFE34D59)
 class InCallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        useEnglishUi = resources.configuration.locales[0].language.lowercase() !in setOf("fa", "ar", "ur", "ps")
         if (android.os.Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -58,14 +59,14 @@ private fun InCallScreen(onClose: () -> Unit) {
         }
     }
     val callStatus = when (state.state) {
-        android.telecom.Call.STATE_RINGING -> "تماس ورودی"
-        android.telecom.Call.STATE_DIALING, android.telecom.Call.STATE_CONNECTING -> "در حال تماس…"
-        android.telecom.Call.STATE_ACTIVE -> "در حال مکالمه"
-        android.telecom.Call.STATE_HOLDING -> "در انتظار"
-        android.telecom.Call.STATE_DISCONNECTED -> "تماس پایان یافت"
-        else -> if (state.ended) "تماس پایان یافت" else "در حال اتصال…"
+        android.telecom.Call.STATE_RINGING -> uiText("تماس ورودی")
+        android.telecom.Call.STATE_DIALING, android.telecom.Call.STATE_CONNECTING -> uiText("در حال تماس…")
+        android.telecom.Call.STATE_ACTIVE -> uiText("در حال مکالمه")
+        android.telecom.Call.STATE_HOLDING -> uiText("در انتظار")
+        android.telecom.Call.STATE_DISCONNECTED -> uiText("تماس پایان یافت")
+        else -> if (state.ended) uiText("تماس پایان یافت") else uiText("در حال اتصال…")
     }
-    val display = state.displayName.ifBlank { state.number.ifBlank { "شماره ناشناس" } }
+    val display = state.displayName.ifBlank { state.number.ifBlank { uiText("شماره ناشناس") } }
 
     Column(
         Modifier.fillMaxSize().background(callBg).padding(horizontal = 24.dp, vertical = 26.dp),
@@ -73,7 +74,7 @@ private fun InCallScreen(onClose: () -> Unit) {
     ) {
         Spacer(Modifier.height(20.dp))
         Box(Modifier.size(88.dp).background(callSurface, CircleShape), contentAlignment = Alignment.Center) {
-            Text(display.firstOrNull()?.toString() ?: "؟", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Light)
+            Text(display.firstOrNull()?.toString() ?: uiText("؟"), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Light)
         }
         Spacer(Modifier.height(16.dp))
         Text(display, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
@@ -85,7 +86,7 @@ private fun InCallScreen(onClose: () -> Unit) {
         if (state.isSpam && state.state == android.telecom.Call.STATE_RINGING) {
             Spacer(Modifier.height(10.dp))
             Surface(color = Color(0xFF6D252B), shape = MaterialTheme.shapes.medium) {
-                Text("⚠ این شماره در فهرست تماس‌های مزاحم شماست", Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(uiText("⚠ این شماره در فهرست تماس‌های مزاحم شماست"), Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         Text(if (state.ended) " " else if (state.connectedAt > 0L) String.format("%02d:%02d", seconds / 60, seconds % 60) else callStatus,
@@ -93,10 +94,10 @@ private fun InCallScreen(onClose: () -> Unit) {
 
         if (state.otherCalls.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
-            Text("تماس‌های دیگر", color = Color(0xFFB5C2CA), fontSize = 12.sp)
+            Text(uiText("تماس‌های دیگر"), color = Color(0xFFB5C2CA), fontSize = 12.sp)
             state.otherCalls.forEach { other ->
                 TextButton(onClick = { InCallController.selectCall(other.key) }) {
-                    Text("↔  ${other.displayName.ifBlank { other.number.ifBlank { "تماس دیگر" } }}  ·  ${if (other.state == android.telecom.Call.STATE_HOLDING) "در انتظار" else "فعال"}",
+                    Text("↔  ${other.displayName.ifBlank { other.number.ifBlank { uiText("تماس دیگر") } }}  ·  ${if (other.state == android.telecom.Call.STATE_HOLDING) uiText("در انتظار") else uiText("فعال")}",
                         color = Color.White)
                 }
             }
@@ -105,31 +106,31 @@ private fun InCallScreen(onClose: () -> Unit) {
         Spacer(Modifier.weight(1f))
         if (state.state == android.telecom.Call.STATE_RINGING && !state.ended) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                CallAction("پاسخ", callGreen, Icons.Default.Call, InCallController::answer)
-                CallAction("رد کردن", callRed, Icons.Default.CallEnd, InCallController::reject)
+                CallAction(uiText("پاسخ"), callGreen, Icons.Default.Call, InCallController::answer)
+                CallAction(uiText("رد کردن"), callRed, Icons.Default.CallEnd, InCallController::reject)
             }
         } else if (!state.ended && state.state != android.telecom.Call.STATE_DISCONNECTED) {
             if (showKeypad) {
                 InCallKeypad(onDigit = InCallController::playDtmf)
                 Spacer(Modifier.height(12.dp))
                 TextButton(onClick = { showKeypad = false; InCallController.stopDtmf() }) {
-                    Text("بستن صفحه‌کلید", color = Color.White)
+                    Text(uiText("بستن صفحه‌کلید"), color = Color.White)
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    ToggleAction("بی‌صدا", state.isMuted, Icons.Default.MicOff, Icons.Default.Mic, InCallController::toggleMute)
-                    ToggleAction("بلندگو", state.audioRoute == android.telecom.CallAudioState.ROUTE_SPEAKER,
+                    ToggleAction(uiText("بی‌صدا"), state.isMuted, Icons.Default.MicOff, Icons.Default.Mic, InCallController::toggleMute)
+                    ToggleAction(uiText("بلندگو"), state.audioRoute == android.telecom.CallAudioState.ROUTE_SPEAKER,
                         Icons.Default.VolumeUp, Icons.Default.VolumeUp, InCallController::toggleSpeaker)
-                    ToggleAction("صفحه‌کلید", false, Icons.Default.Call, Icons.Default.Call, action = { showKeypad = true })
-                    ToggleAction("انتظار", state.state == android.telecom.Call.STATE_HOLDING,
+                    ToggleAction(uiText("صفحه‌کلید"), false, Icons.Default.Call, Icons.Default.Call, action = { showKeypad = true })
+                    ToggleAction(uiText("انتظار"), state.state == android.telecom.Call.STATE_HOLDING,
                         Icons.Default.PlayArrow, Icons.Default.Pause, InCallController::toggleHold, enabled = state.canHold)
                 }
             }
             Spacer(Modifier.height(26.dp))
-            CallAction("پایان تماس", callRed, Icons.Default.CallEnd, InCallController::hangUp)
+            CallAction(uiText("پایان تماس"), callRed, Icons.Default.CallEnd, InCallController::hangUp)
         } else {
             Button(onClick = onClose, colors = ButtonDefaults.buttonColors(containerColor = callSurface)) {
-                Text("بازگشت")
+                Text(uiText("بازگشت"))
             }
         }
         Spacer(Modifier.height(24.dp))
