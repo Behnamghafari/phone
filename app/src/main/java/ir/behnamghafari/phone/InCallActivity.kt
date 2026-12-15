@@ -82,6 +82,12 @@ private fun InCallScreen(onClose: () -> Unit) {
             Text(state.number, color = Color(0xFFB5C2CA), fontSize = 15.sp)
         }
         Spacer(Modifier.height(12.dp))
+        if (state.isSpam && state.state == android.telecom.Call.STATE_RINGING) {
+            Spacer(Modifier.height(10.dp))
+            Surface(color = Color(0xFF6D252B), shape = MaterialTheme.shapes.medium) {
+                Text("⚠ این شماره در فهرست تماس‌های مزاحم شماست", Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
         Text(if (state.ended) " " else if (state.connectedAt > 0L) String.format("%02d:%02d", seconds / 60, seconds % 60) else callStatus,
             color = Color(0xFFB5C2CA), fontSize = 15.sp)
 
