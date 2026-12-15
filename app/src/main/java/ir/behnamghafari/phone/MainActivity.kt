@@ -65,8 +65,8 @@ class MainActivity : ComponentActivity() {
     private var favoriteIds: Set<Long> = emptySet()
         private set
     private var contactCategories: Map<Long, Set<String>> = emptyMap()
-    private var spamNumbers by mutableStateOf(SpamNumberStore.read(this))
-    private var blockedNumbers by mutableStateOf(BlockedNumberStore.read(this))
+    private var spamNumbers by mutableStateOf<Set<String>>(emptySet())
+    private var blockedNumbers by mutableStateOf<Set<String>>(emptySet())
     private var screeningRoleHeld by mutableStateOf(false)
     private var callReminders by mutableStateOf(emptyList<CallReminder>())
     private var privateContactNotes by mutableStateOf(emptyMap<Long, String>())
