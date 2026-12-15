@@ -385,7 +385,7 @@ class MainActivity : ComponentActivity() {
         callReminders = CallReminderStore.read(this)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides if (useEnglishUi) LayoutDirection.Ltr else LayoutDirection.Rtl) {
-                MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF176B50), background = Color(0xFFF6F7F8), surface = Color.White)) {
+                MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF315FCB), onPrimary = Color.White, secondary = Color(0xFF607DBA), background = Color(0xFFF4F6FA), surface = Color.White, surfaceVariant = Color(0xFFEDF1F8))) {
                     PhoneHome(phoneData, spamNumbers, blockedNumbers, screeningRoleHeld, callReminders, privateContactNotes, callNotes, ::exportBackup, ::importBackup, ::toggleSpamNumber, ::toggleBlockedNumber, ::addBlockedNumber, ::removeBlockedNumber, ::requestCallScreeningRole, ::scheduleCallReminder, ::cancelCallReminder, ::savePrivateContactNote, ::saveCallNote, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
                 }
             }
@@ -755,7 +755,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
             .sortedByDescending { it.second.firstOrNull()?.dateMillis ?: 0L }
     }
 
-    Scaffold(containerColor = Color(0xFFF6F7F8), bottomBar = {
+    Scaffold(containerColor = Color(0xFFF4F6FA), bottomBar = {
         NavigationBar(containerColor = Color.White) {
             NavigationBarItem(tab == PhoneTab.KEYPAD, { tab = PhoneTab.KEYPAD; selectedContact = null; selectedCall = null }, icon = { Icon(Icons.Default.Call, null) }, label = { Text(uiText("تلفن")) })
             NavigationBarItem(tab == PhoneTab.RECENTS, { tab = PhoneTab.RECENTS; selectedContact = null; selectedCall = null }, icon = { Icon(Icons.Default.History, null) }, label = { Text(uiText("تماس‌ها")) })
@@ -775,7 +775,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         color = Color(0xFF17171B),
                         maxLines = 1
                     )
-                    if (selectedContact == null) {
+                    if (selectedContact == null && selectedCall == null) {
                         Text(
                             if (tab == PhoneTab.KEYPAD) uiText("تماس سریع و آسان") else if (tab == PhoneTab.RECENTS) uiText("تماس‌های اخیر") else uiText("دفترچه تلفن"),
                             fontSize = 11.sp,
