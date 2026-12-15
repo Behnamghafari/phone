@@ -1,8 +1,12 @@
 package ir.behnamghafari.phone
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -11,6 +15,8 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.VolumeUp
@@ -19,6 +25,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +62,10 @@ class InCallActivity : ComponentActivity() {
 @Composable
 private fun InCallScreen(onClose: () -> Unit) {
     val state = InCallController.uiState
+    val context = LocalContext.current
+    val recordingPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) CallRecordingManager.start(context, state.number, state.displayName)
+    }
     var seconds by remember(state.connectedAt) { mutableIntStateOf(0) }
     var showKeypad by remember { mutableStateOf(false) }
     LaunchedEffect(state.connectedAt, state.ended) {
@@ -123,6 +135,30 @@ private fun InCallScreen(onClose: () -> Unit) {
                 CallAction(uiText("رد کردن"), callRed, Icons.Default.CallEnd, InCallController::reject)
             }
         } else if (!state.ended && state.state != android.telecom.Call.STATE_DISCONNECTED) {
+            if (state.state == android.telecom.Call.STATE_ACTIVE || state.state == android.telecom.Call.STATE_HOLDING) {
+                FilledTonalButton(
+                    onClick = {
+                        if (CallRecordingManager.isRecording) CallRecordingManager.stop(context)
+                        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            CallRecordingManager.start(context, state.number, state.displayName)
+                        } else recordingPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    },
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = if (CallRecordingManager.isRecording) Color(0xFF5A252B) else callSurface,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(if (CallRecordingManager.isRecording) Icons.Default.Stop else Icons.Default.FiberManualRecord, null, tint = Color(0xFFFF7777))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (CallRecordingManager.isRecording) uiText("توقف ضبط") else uiText("ضبط تماس"))
+                }
+                Text(uiText("ضبط با میکروفون انجام می‌شود؛ برای شنیدن صدای طرف مقابل، بلندگو را روشن کن."),
+                    color = Color(0xFFB5C2CA), fontSize = 10.sp, textAlign = TextAlign.Center)
+                if (CallRecordingManager.errorMessage.isNotBlank()) {
+                    Text(CallRecordingManager.errorMessage, color = callRed, fontSize = 11.sp, textAlign = TextAlign.Center)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             if (showKeypad) {
                 InCallKeypad(onDigit = InCallController::playDtmf)
                 Spacer(Modifier.height(12.dp))
