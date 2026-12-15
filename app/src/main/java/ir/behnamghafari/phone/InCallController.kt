@@ -44,7 +44,14 @@ object InCallController {
             calls.add(call)
             val callback = object : Call.Callback() {
                 override fun onStateChanged(call: Call, state: Int) {
-                    if (state == Call.STATE_RINGING || activeCall == null) activeCall = call
+                    when {
+                        state == Call.STATE_RINGING -> activeCall = call
+                        activeCall === call && (state == Call.STATE_HOLDING || state == Call.STATE_DISCONNECTED) ->
+                            activeCall = chooseNextCall()
+                        activeCall == null -> activeCall = call
+                        activeCall?.state == Call.STATE_HOLDING && state == Call.STATE_ACTIVE ->
+                            activeCall = call
+                    }
                     publish()
                 }
                 override fun onDetailsChanged(call: Call, details: Call.Details) = publish()
@@ -143,8 +150,19 @@ object InCallController {
     }
     fun toggleSpeaker() {
         val owner = service ?: return
+        val available = owner.callAudioState?.supportedRouteMask ?: return
         val speakerOn = uiState.audioRoute == CallAudioState.ROUTE_SPEAKER
-        owner.setAudioRoute(if (speakerOn) CallAudioState.ROUTE_EARPIECE else CallAudioState.ROUTE_SPEAKER)
+        if (!speakerOn && available and CallAudioState.ROUTE_SPEAKER != 0) {
+            owner.setAudioRoute(CallAudioState.ROUTE_SPEAKER)
+        } else if (speakerOn) {
+            val fallback = when {
+                available and CallAudioState.ROUTE_EARPIECE != 0 -> CallAudioState.ROUTE_EARPIECE
+                available and CallAudioState.ROUTE_WIRED_HEADSET != 0 -> CallAudioState.ROUTE_WIRED_HEADSET
+                available and CallAudioState.ROUTE_BLUETOOTH != 0 -> CallAudioState.ROUTE_BLUETOOTH
+                else -> return
+            }
+            owner.setAudioRoute(fallback)
+        }
     }
     fun playDtmf(digit: Char) {
         if (digit in "0123456789*#") activeCall?.playDtmfTone(digit)
