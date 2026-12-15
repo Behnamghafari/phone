@@ -365,7 +365,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val systemLanguage = resources.configuration.locales[0].language.lowercase()
-        useEnglishUi = systemLanguage !in setOf("fa", "ar", "ur", "ps")
+        useEnglishUi = systemLanguage != "fa"
         requestDefaultDialerRole()
         refreshPhoneData()
         callReminders = CallReminderStore.read(this)
