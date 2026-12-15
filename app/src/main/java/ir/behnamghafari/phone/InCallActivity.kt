@@ -6,7 +6,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
@@ -27,6 +26,11 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private val callBg = Color(0xFF101A22)
+private val callSurface = Color(0xFF263B49)
+private val callGreen = Color(0xFF176B50)
+private val callRed = Color(0xFFE34D59)
+
 class InCallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,9 +39,7 @@ class InCallActivity : ComponentActivity() {
             setTurnScreenOn(true)
         }
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(
-                primary = Color(0xFF176B50), background = Color(0xFF101A22), surface = Color(0xFF1D2A34)
-            )) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = callGreen, background = callBg, surface = Color(0xFF1D2A34))) {
                 InCallScreen(onClose = { finish() })
             }
         }
@@ -48,6 +50,7 @@ class InCallActivity : ComponentActivity() {
 private fun InCallScreen(onClose: () -> Unit) {
     val state = InCallController.uiState
     var seconds by remember(state.connectedAt) { mutableIntStateOf(0) }
+    var showKeypad by remember { mutableStateOf(false) }
     LaunchedEffect(state.connectedAt, state.ended) {
         while (!state.ended && state.connectedAt > 0L) {
             seconds = ((System.currentTimeMillis() - state.connectedAt) / 1000L).toInt().coerceAtLeast(0)
@@ -63,57 +66,102 @@ private fun InCallScreen(onClose: () -> Unit) {
         else -> if (state.ended) "تماس پایان یافت" else "در حال اتصال…"
     }
     val display = state.displayName.ifBlank { state.number.ifBlank { "شماره ناشناس" } }
+
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF101A22)).padding(horizontal = 28.dp, vertical = 34.dp),
+        Modifier.fillMaxSize().background(callBg).padding(horizontal = 24.dp, vertical = 26.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(32.dp))
-        Box(Modifier.size(104.dp).background(Color(0xFF263B49), CircleShape), contentAlignment = Alignment.Center) {
-            Text(display.firstOrNull()?.toString() ?: "؟", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Light)
-        }
-        Spacer(Modifier.height(24.dp))
-        Text(display, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-        if (state.displayName.isNotBlank() && state.number.isNotBlank()) {
-            Spacer(Modifier.height(6.dp))
-            Text(state.number, color = Color(0xFFB5C2CA), fontSize = 16.sp)
+        Spacer(Modifier.height(20.dp))
+        Box(Modifier.size(88.dp).background(callSurface, CircleShape), contentAlignment = Alignment.Center) {
+            Text(display.firstOrNull()?.toString() ?: "؟", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Light)
         }
         Spacer(Modifier.height(16.dp))
+        Text(display, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        if (state.displayName.isNotBlank() && state.number.isNotBlank()) {
+            Spacer(Modifier.height(5.dp))
+            Text(state.number, color = Color(0xFFB5C2CA), fontSize = 15.sp)
+        }
+        Spacer(Modifier.height(12.dp))
         Text(if (state.ended) " " else if (state.connectedAt > 0L) String.format("%02d:%02d", seconds / 60, seconds % 60) else callStatus,
             color = Color(0xFFB5C2CA), fontSize = 15.sp)
-        Spacer(Modifier.weight(1f))
 
+        if (state.otherCalls.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            Text("تماس‌های دیگر", color = Color(0xFFB5C2CA), fontSize = 12.sp)
+            state.otherCalls.forEach { other ->
+                TextButton(onClick = { InCallController.selectCall(other.key) }) {
+                    Text("↔  ${other.displayName.ifBlank { other.number.ifBlank { "تماس دیگر" } }}  ·  ${if (other.state == android.telecom.Call.STATE_HOLDING) "در انتظار" else "فعال"}",
+                        color = Color.White)
+                }
+            }
+        }
+
+        Spacer(Modifier.weight(1f))
         if (state.state == android.telecom.Call.STATE_RINGING && !state.ended) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                CallAction("رد تماس", Color(0xFF20B66A), Icons.Default.Call, InCallController::answer)
-                CallAction("رد کردن", Color(0xFFE34D59), Icons.Default.CallEnd, InCallController::reject)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                CallAction("پاسخ", callGreen, Icons.Default.Call, InCallController::answer)
+                CallAction("رد کردن", callRed, Icons.Default.CallEnd, InCallController::reject)
             }
         } else if (!state.ended && state.state != android.telecom.Call.STATE_DISCONNECTED) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                ToggleAction("بی‌صدا", state.isMuted, Icons.Default.MicOff, Icons.Default.Mic, InCallController::toggleMute)
-                ToggleAction("بلندگو", state.audioRoute == android.telecom.CallAudioState.ROUTE_SPEAKER,
-                    Icons.Default.VolumeUp, Icons.Default.VolumeUp, InCallController::toggleSpeaker)
-                ToggleAction("انتظار", state.state == android.telecom.Call.STATE_HOLDING,
-                    Icons.Default.PlayArrow, Icons.Default.Pause, InCallController::toggleHold)
+            if (showKeypad) {
+                InCallKeypad(onDigit = InCallController::playDtmf)
+                Spacer(Modifier.height(12.dp))
+                TextButton(onClick = { showKeypad = false; InCallController.stopDtmf() }) {
+                    Text("بستن صفحه‌کلید", color = Color.White)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    ToggleAction("بی‌صدا", state.isMuted, Icons.Default.MicOff, Icons.Default.Mic, InCallController::toggleMute)
+                    ToggleAction("بلندگو", state.audioRoute == android.telecom.CallAudioState.ROUTE_SPEAKER,
+                        Icons.Default.VolumeUp, Icons.Default.VolumeUp, InCallController::toggleSpeaker)
+                    ToggleAction("صفحه‌کلید", false, Icons.Default.Call, Icons.Default.Call) { showKeypad = true }
+                    ToggleAction("انتظار", state.state == android.telecom.Call.STATE_HOLDING,
+                        Icons.Default.PlayArrow, Icons.Default.Pause, InCallController::toggleHold, enabled = state.canHold)
+                }
             }
-            Spacer(Modifier.height(34.dp))
-            CallAction("پایان تماس", Color(0xFFE34D59), Icons.Default.CallEnd, InCallController::hangUp)
+            Spacer(Modifier.height(26.dp))
+            CallAction("پایان تماس", callRed, Icons.Default.CallEnd, InCallController::hangUp)
         } else {
-            Button(onClick = onClose, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263B49))) {
+            Button(onClick = onClose, colors = ButtonDefaults.buttonColors(containerColor = callSurface)) {
                 Text("بازگشت")
             }
         }
-        Spacer(Modifier.height(34.dp))
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun InCallKeypad(onDigit: (Char) -> Unit) {
+    val rows = listOf("123", "456", "789", "*0#")
+    val scope = rememberCoroutineScope()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        rows.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                row.forEach { digit ->
+                    FilledTonalButton(
+                        onClick = {
+                            onDigit(digit)
+                            scope.launch { delay(180); InCallController.stopDtmf() }
+                        },
+                        modifier = Modifier.size(66.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = callSurface, contentColor = Color.White),
+                        contentPadding = PaddingValues(0.dp)
+                    ) { Text(digit.toString(), fontSize = 23.sp) }
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun CallAction(label: String, color: Color, icon: androidx.compose.ui.graphics.vector.ImageVector, action: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Button(onClick = action, modifier = Modifier.size(72.dp), shape = CircleShape,
+        Button(onClick = action, modifier = Modifier.size(68.dp), shape = CircleShape,
             colors = ButtonDefaults.buttonColors(containerColor = color), contentPadding = PaddingValues(0.dp)) {
-            Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(30.dp))
+            Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(29.dp))
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(7.dp))
         Text(label, color = Color.White, fontSize = 13.sp)
     }
 }
@@ -124,17 +172,20 @@ private fun ToggleAction(
     selected: Boolean,
     selectedIcon: androidx.compose.ui.graphics.vector.ImageVector,
     unselectedIcon: androidx.compose.ui.graphics.vector.ImageVector,
-    action: () -> Unit
+    action: () -> Unit,
+    enabled: Boolean = true
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        FilledTonalButton(onClick = action, modifier = Modifier.size(62.dp), shape = CircleShape,
+        FilledTonalButton(onClick = action, enabled = enabled, modifier = Modifier.size(58.dp), shape = CircleShape,
             colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = if (selected) Color(0xFF176B50) else Color(0xFF263B49),
-                contentColor = Color.White
+                containerColor = if (selected) callGreen else callSurface,
+                contentColor = Color.White,
+                disabledContainerColor = Color(0xFF202C34),
+                disabledContentColor = Color(0xFF71808A)
             ), contentPadding = PaddingValues(0.dp)) {
-            Icon(if (selected) selectedIcon else unselectedIcon, contentDescription = label, modifier = Modifier.size(25.dp))
+            Icon(if (selected) selectedIcon else unselectedIcon, contentDescription = label, modifier = Modifier.size(23.dp))
         }
-        Spacer(Modifier.height(7.dp))
-        Text(label, color = Color.White, fontSize = 12.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(label, color = if (enabled) Color.White else Color(0xFF71808A), fontSize = 11.sp)
     }
 }
