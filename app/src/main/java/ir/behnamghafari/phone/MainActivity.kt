@@ -505,7 +505,7 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
                                     },
                                     fontSize = 11.sp
                                 )
-                                Icon(Icons.Default.Search, null, Modifier.size(15.dp))
+                                Text("⌄", fontSize = 17.sp)
                             }
                             DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
                                 listOf("name" to "نام", "company" to "شرکت", "last_call" to "آخرین تماس", "most_calls" to "بیشترین تماس").forEach { (key, title) ->
@@ -713,54 +713,60 @@ private fun ContactDetails(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("راه‌های ارتباطی", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                DetailAction("تماس", "☎", Modifier.weight(1f)) { onCall(selectedNumber) }
-                DetailAction("پیامک", "✉", Modifier.weight(1f)) { onSms(selectedNumber) }
-                DetailAction("واتساپ", "W", Modifier.weight(1f)) { onWhatsApp(selectedNumber) }
-                DetailAction("تلگرام", "➤", Modifier.weight(1f)) { onTelegram(selectedNumber) }
+            if (contact.numbers.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    DetailAction("تماس", "☎", Modifier.weight(1f)) { onCall(selectedNumber) }
+                    DetailAction("پیامک", "✉", Modifier.weight(1f)) { onSms(selectedNumber) }
+                    DetailAction("واتساپ", "W", Modifier.weight(1f)) { onWhatsApp(selectedNumber) }
+                    DetailAction("تلگرام", "➤", Modifier.weight(1f)) { onTelegram(selectedNumber) }
+                }
+            } else {
+                Text("برای این مخاطب هنوز شماره‌ای ثبت نشده است.", color = Color(0xFF8A8A93), fontSize = 12.sp)
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("شماره‌های تلفن", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
-                Spacer(Modifier.weight(1f))
-                Text("${contact.numbers.size} شماره", fontSize = 11.sp, color = Color(0xFF8A8A93))
-            }
-            Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp)) {
-                    contact.numbers.forEachIndexed { index, phone ->
-                        if (index > 0) HorizontalDivider(color = Color(0xFFF0F1F2))
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .background(
-                                    if (selectedNumber == phone) Color(0xFFF0F7F3) else Color.Transparent,
-                                    RoundedCornerShape(13.dp)
-                                )
-                                .clickable { selectedNumber = phone }
-                                .padding(start = 11.dp, end = 5.dp, top = 7.dp, bottom = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    if (index == 0) "شماره اصلی" else "شماره ${index + 1}",
-                                    fontSize = 10.sp,
-                                    color = Color(0xFF8A8A93)
-                                )
-                                Text(
-                                    phone,
-                                    fontSize = 15.sp,
-                                    fontWeight = if (selectedNumber == phone) FontWeight.Bold else FontWeight.Medium,
-                                    color = Color(0xFF24242B)
-                                )
-                            }
-                            if (selectedNumber == phone) {
-                                Surface(shape = CircleShape, color = Color(0xFFDDF0E5)) {
-                                    Icon(Icons.Default.Star, null, Modifier.padding(7.dp).size(15.dp), tint = Color(0xFF176B50))
+        if (contact.numbers.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("شماره‌های تلفن", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+                    Spacer(Modifier.weight(1f))
+                    Text("${contact.numbers.size} شماره", fontSize = 11.sp, color = Color(0xFF8A8A93))
+                }
+                Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp)) {
+                        contact.numbers.forEachIndexed { index, phone ->
+                            if (index > 0) HorizontalDivider(color = Color(0xFFF0F1F2))
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .background(
+                                        if (selectedNumber == phone) Color(0xFFF0F7F3) else Color.Transparent,
+                                        RoundedCornerShape(13.dp)
+                                    )
+                                    .clickable { selectedNumber = phone }
+                                    .padding(start = 11.dp, end = 5.dp, top = 7.dp, bottom = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        if (index == 0) "شماره اصلی" else "شماره ${index + 1}",
+                                        fontSize = 10.sp,
+                                        color = Color(0xFF8A8A93)
+                                    )
+                                    Text(
+                                        phone,
+                                        fontSize = 15.sp,
+                                        fontWeight = if (selectedNumber == phone) FontWeight.Bold else FontWeight.Medium,
+                                        color = Color(0xFF24242B)
+                                    )
                                 }
-                            }
-                            IconButton(onClick = { onCall(phone) }) {
-                                Icon(Icons.Default.Call, "تماس با این شماره", tint = Color(0xFF20A66A))
+                                if (selectedNumber == phone) {
+                                    Surface(shape = CircleShape, color = Color(0xFFDDF0E5)) {
+                                        Icon(Icons.Default.Star, null, Modifier.padding(7.dp).size(15.dp), tint = Color(0xFF176B50))
+                                    }
+                                }
+                                IconButton(onClick = { onCall(phone) }) {
+                                    Icon(Icons.Default.Call, "تماس با این شماره", tint = Color(0xFF20A66A))
+                                }
                             }
                         }
                     }
