@@ -831,6 +831,8 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (mode == "export") "این فایل شامل علاقه‌مندی‌ها، برچسب‌ها، شماره‌های مزاحم و مسدود، یادآوری‌ها و یادداشت‌های خصوصی است. رمز حداقل ۸ نویسه‌ای انتخاب کن و آن را فراموش نکن. مخاطبین و تاریخچه تماس خود اندروید داخل فایل نیستند." else "رمز ساخت این فایل را وارد کن. بازیابی، تنظیمات و یادداشت‌های فعلی برنامه را جایگزین می‌کند. مخاطبین و تاریخچه تماس اندروید داخل فایل نیستند؛ اطلاعات مرتبط با مخاطبین و تماس‌های موجود بر اساس شماره و زمان تطبیق داده می‌شود.")
+                    if (mode == "export" && !data.canReadContacts) Text("برای پشتیبان‌گیری از علاقه‌مندی‌ها، برچسب‌ها و یادداشت مخاطبین، دسترسی مخاطبین را فعال کن.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                    if (mode == "export" && !data.canReadCalls) Text("برای پشتیبان‌گیری از یادداشت تماس‌ها، دسترسی گزارش تماس را فعال کن.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
                     OutlinedTextField(backupPassword, { backupPassword = it; backupDialogError = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("رمز پشتیبان") }, visualTransformation = PasswordVisualTransformation())
                     if (mode == "export") OutlinedTextField(backupConfirmPassword, { backupConfirmPassword = it; backupDialogError = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("تکرار رمز") }, visualTransformation = PasswordVisualTransformation())
                     backupDialogError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
