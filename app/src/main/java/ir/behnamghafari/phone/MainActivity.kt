@@ -69,6 +69,8 @@ internal var useEnglishUi: Boolean = false
 
 private val phoneTranslations = mapOf(
     "همه" to "All",
+    "نمایش" to "Show",
+    "بستن" to "Hide",
     "تماس" to "Call",
     "یادداشت" to "Note",
     "شرکت" to "Company",
@@ -815,17 +817,18 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         )
                     }
                 }
-                Surface(shape = CircleShape, color = Color(0xFF262C33), onClick = {
-                    when {
-                        selectedCall != null -> selectedCall = null
-                        selectedContact != null -> selectedContact = null
-                        tab == PhoneTab.CONTACTS -> contactQuery = ""
-                        else -> { tab = PhoneTab.CONTACTS; contactSearchVisible = true }
+                if (tab != PhoneTab.CONTACTS) {
+                    Surface(shape = CircleShape, color = Color(0xFF262C33), onClick = {
+                        when {
+                            selectedCall != null -> selectedCall = null
+                            selectedContact != null -> selectedContact = null
+                            else -> tab = PhoneTab.CONTACTS
+                        }
+                    }) {
+                        Icon(Icons.Default.Search, uiText("جست‌وجو"), Modifier.padding(11.dp), tint = Color(0xFFB7BEC8))
                     }
-                }) {
-                    Icon(if (selectedCall != null || selectedContact != null) Icons.Default.ArrowBack else Icons.Default.Search, uiText(if (tab == PhoneTab.CONTACTS) "پاک کردن جست‌وجو" else "جست‌وجو"), Modifier.padding(11.dp), tint = Color(0xFFB7BEC8))
+                    Spacer(Modifier.width(7.dp))
                 }
-                Spacer(Modifier.width(7.dp))
                 Box {
                     Surface(shape = CircleShape, color = Color(0xFF262C33), onClick = { topMenuExpanded = true }) {
                         Icon(Icons.Default.MoreVert, uiText("منو"), Modifier.padding(11.dp), tint = Color(0xFFB7BEC8))
