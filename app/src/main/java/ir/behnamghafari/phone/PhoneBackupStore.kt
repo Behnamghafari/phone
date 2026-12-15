@@ -3,6 +3,12 @@ package ir.behnamghafari.phone
 import android.content.Context
 import android.net.Uri
 import android.provider.CallLog
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -13,6 +19,39 @@ import org.json.JSONObject
 object PhoneBackupStore {
     private const val FORMAT = "phone-app-backup"
     private const val VERSION = 1
+    private val MAGIC = byteArrayOf(80, 72, 66, 75, 49) // PHBK1
+
+    fun exportEncrypted(context: Context, data: PhoneData, password: CharArray): ByteArray {
+        require(password.size >= 8) { "رمز پشتیبان باید حداقل ۸ نویسه باشد." }
+        val salt = ByteArray(16).also(SecureRandom()::nextBytes)
+        val iv = ByteArray(12).also(SecureRandom()::nextBytes)
+        val key = deriveKey(password, salt)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
+        val encrypted = cipher.doFinal(export(context, data).toByteArray(Charsets.UTF_8))
+        return MAGIC + salt + iv + encrypted
+    }
+
+    fun restoreEncrypted(context: Context, encrypted: ByteArray, password: CharArray, currentData: PhoneData): RestoreSummary {
+        require(encrypted.size > MAGIC.size + 16 + 12 && encrypted.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) {
+            "فایل پشتیبان معتبر نیست."
+        }
+        val saltStart = MAGIC.size
+        val ivStart = saltStart + 16
+        val cipherStart = ivStart + 12
+        val key = deriveKey(password, encrypted.copyOfRange(saltStart, ivStart))
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, encrypted.copyOfRange(ivStart, cipherStart)))
+        val plain = cipher.doFinal(encrypted.copyOfRange(cipherStart, encrypted.size)).toString(Charsets.UTF_8)
+        return restore(context, plain, currentData)
+    }
+
+    private fun deriveKey(password: CharArray, salt: ByteArray): SecretKeySpec {
+        val spec = PBEKeySpec(password, salt, 150_000, 256)
+        return try {
+            SecretKeySpec(SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded, "AES")
+        } finally { spec.clearPassword() }
+    }
 
     fun export(context: Context, data: PhoneData): String {
         val root = JSONObject()
@@ -133,7 +172,6 @@ object PhoneBackupStore {
             }
         }
 
-        val oldCallNotes = runCatching { JSONObject(notesPrefs.getString("call_notes", null).orEmpty().ifBlank { "{}" }) }.getOrDefault(JSONObject())
         val restoredCallNotes = JSONObject()
         val callNotes = root.optJSONArray("callNotes") ?: JSONArray()
         var callNotesCount = 0
