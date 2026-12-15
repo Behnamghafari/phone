@@ -359,6 +359,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
     var expandedGroup by remember { mutableStateOf<String?>(null) }
     var statsPeriod by remember { mutableStateOf(CallStatsPeriod.TODAY) }
     var statsNumberFilter by remember { mutableStateOf<CallStatsContact?>(null) }
+    var statsScopeActive by remember { mutableStateOf(false) }
     var selectedContact by remember { mutableStateOf<PhoneContact?>(null) }
     var showFavoritesOnly by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
@@ -433,8 +434,10 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
         }
     }
     val stats = remember(data.calls, statsPeriod) { calculateCallStatistics(data.calls, statsPeriod) }
-    val groups = remember(data.calls, filter, statsNumberFilter) {
+    val statsStart = remember(statsPeriod) { callStatsStartMillis(statsPeriod) }
+    val groups = remember(data.calls, filter, statsNumberFilter, statsScopeActive, statsStart) {
         data.calls.filter { (filter.type == null || it.type == filter.type) &&
+            (!statsScopeActive || it.dateMillis >= statsStart) &&
             (statsNumberFilter == null || PhoneNumberMatcher.normalize(it.number) == statsNumberFilter?.number) }
             .groupBy { PhoneNumberMatcher.normalize(it.number).ifBlank { "unknown-" + it.id } }
             .map { entry -> entry.key to entry.value.sortedByDescending { it.dateMillis } }
@@ -552,15 +555,15 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         TextButton(onClick = { showReminders = true }) { Text(if (callReminders.isEmpty()) "یادآوری‌ها" else "یادآوری‌ها · " + callReminders.size, fontSize = 12.sp) }
                     }
                     Spacer(Modifier.height(5.dp))
-                    CallStatisticsPanel(
+                    if (data.canReadCalls) CallStatisticsPanel(
                         stats = stats,
                         period = statsPeriod,
                         onPeriodChange = { statsPeriod = it },
-                        onShowAll = { filter = CallFilter.ALL; statsNumberFilter = null; expandedGroup = null },
-                        onShowIncoming = { filter = CallFilter.INCOMING; statsNumberFilter = null; expandedGroup = null },
-                        onShowOutgoing = { filter = CallFilter.OUTGOING; statsNumberFilter = null; expandedGroup = null },
-                        onShowMissed = { filter = CallFilter.MISSED; statsNumberFilter = null; expandedGroup = null },
-                        onSelectNumber = { statsNumberFilter = it; filter = CallFilter.ALL; expandedGroup = null }
+                        onShowAll = { filter = CallFilter.ALL; statsNumberFilter = null; statsScopeActive = true; expandedGroup = null },
+                        onShowIncoming = { filter = CallFilter.INCOMING; statsNumberFilter = null; statsScopeActive = true; expandedGroup = null },
+                        onShowOutgoing = { filter = CallFilter.OUTGOING; statsNumberFilter = null; statsScopeActive = true; expandedGroup = null },
+                        onShowMissed = { filter = CallFilter.MISSED; statsNumberFilter = null; statsScopeActive = true; expandedGroup = null },
+                        onSelectNumber = { statsNumberFilter = it; filter = CallFilter.ALL; statsScopeActive = true; expandedGroup = null }
                     )
                     statsNumberFilter?.let { selected ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -571,7 +574,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     Spacer(Modifier.height(5.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         CallFilter.entries.forEach { item ->
-                            FilterChip(selected = filter == item, onClick = { filter = item; expandedGroup = null },
+                            FilterChip(selected = filter == item, onClick = { filter = item; statsNumberFilter = null; statsScopeActive = false; expandedGroup = null },
                                 label = { Text(item.title, fontSize = 10.sp) }, modifier = Modifier.weight(1f))
                         }
                     }
