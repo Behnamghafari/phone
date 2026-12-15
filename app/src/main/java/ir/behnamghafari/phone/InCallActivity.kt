@@ -152,7 +152,7 @@ private fun InCallScreen(onClose: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Text(if (CallRecordingManager.isRecording) uiText("توقف ضبط") else uiText("ضبط تماس"))
                 }
-                Text(uiText("ضبط با میکروفون انجام می‌شود؛ برای شنیدن صدای طرف مقابل، بلندگو را روشن کن."),
+                Text(uiText("فقط صدای میکروفون ضبط می‌شود؛ صدای طرف مقابل تضمین‌شده نیست. بلندگو ممکن است کمک کند."),
                     color = Color(0xFFB5C2CA), fontSize = 10.sp, textAlign = TextAlign.Center)
                 if (CallRecordingManager.errorMessage.isNotBlank()) {
                     Text(CallRecordingManager.errorMessage, color = callRed, fontSize = 11.sp, textAlign = TextAlign.Center)
