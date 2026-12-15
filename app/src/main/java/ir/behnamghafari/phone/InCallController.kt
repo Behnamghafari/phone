@@ -60,8 +60,7 @@ object InCallController {
             state = call.state,
             isMuted = audio?.isMuted ?: uiState.isMuted,
             audioRoute = audio?.route ?: uiState.audioRoute,
-            canHold = call.details.hasProperty(Call.Details.PROPERTY_CONFERENCE) ||
-                call.details.hasCapability(Call.Details.CAPABILITY_HOLD),
+            canHold = call.details.can(Call.Details.CAPABILITY_HOLD),
             connectedAt = details.connectTimeMillis
         )
     }
