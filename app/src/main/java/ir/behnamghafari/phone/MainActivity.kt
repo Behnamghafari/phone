@@ -5,6 +5,7 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.telecom.TelecomManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -69,13 +70,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun dialNumber(number: String) {
-        if (number.isNotBlank()) startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+        if (number.isNotBlank()) {
+            val uri = Uri.fromParts("tel", number, null)
+            val canCall = ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+            val action = if (canCall) Intent.ACTION_CALL else Intent.ACTION_DIAL
+            startActivity(Intent(action, uri))
+        }
     }
 
     private fun requestPhonePermissions() {
         val needed = buildList {
             if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.READ_CONTACTS)
             if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.READ_CALL_LOG)
+            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.CALL_PHONE)
         }
         if (needed.isNotEmpty()) permissionsLauncher.launch(needed.toTypedArray())
     }
@@ -95,6 +102,13 @@ class MainActivity : ComponentActivity() {
             val manager = getSystemService(Context.ROLE_SERVICE) as RoleManager
             if (manager.isRoleAvailable(RoleManager.ROLE_DIALER) && !manager.isRoleHeld(RoleManager.ROLE_DIALER)) {
                 dialerRoleLauncher.launch(manager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
+            }
+        } else {
+            val telecom = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+            if (telecom.defaultDialerPackage != packageName) {
+                val intent = Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
+                    .putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
+                dialerRoleLauncher.launch(intent)
             }
         }
     }
