@@ -11,6 +11,8 @@ import java.io.ByteArrayOutputStream
 import android.widget.Toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import android.telecom.TelecomManager
 import android.net.Uri
 import android.os.Build
@@ -302,6 +304,7 @@ internal fun String.toEnglishDigits(): String = buildString {
 
 class MainActivity : ComponentActivity() {
     var phoneData by mutableStateOf(PhoneData())
+    private var phoneDataRefreshJob: Job? = null
     private var favoriteIds: Set<Long> = emptySet()
         private set
     private var contactCategories: Map<Long, Set<String>> = emptyMap()
@@ -599,11 +602,20 @@ class MainActivity : ComponentActivity() {
             } }.toMap()
         val contactsAllowed = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
         val callsAllowed = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
-        phoneData = PhoneData(
-            contacts = if (contactsAllowed) PhoneDataReader.readContacts(contentResolver, favoriteIds, contactCategories) else emptyList(),
-            calls = if (callsAllowed) PhoneDataReader.readCalls(contentResolver) else emptyList(),
-            canReadContacts = contactsAllowed, canReadCalls = callsAllowed
-        )
+        val savedFavorites = favoriteIds
+        val savedCategories = contactCategories
+        phoneDataRefreshJob?.cancel()
+        phoneDataRefreshJob = lifecycleScope.launch {
+            val refreshed = withContext(Dispatchers.IO) {
+                PhoneData(
+                    contacts = if (contactsAllowed) PhoneDataReader.readContacts(contentResolver, savedFavorites, savedCategories) else emptyList(),
+                    calls = if (callsAllowed) PhoneDataReader.readCalls(contentResolver) else emptyList(),
+                    canReadContacts = contactsAllowed,
+                    canReadCalls = callsAllowed
+                )
+            }
+            if (!isFinishing && !isDestroyed) phoneData = refreshed
+        }
     }
 
     private fun requestDefaultDialerRole() {
