@@ -679,6 +679,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
     var contactQuery by remember { mutableStateOf("") }
     var recentFiltersExpanded by remember { mutableStateOf(false) }
     var recentCallsExpanded by remember { mutableStateOf(false) }
+    var contactSearchExpanded by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(CallFilter.ALL) }
     var expandedGroup by remember { mutableStateOf<String?>(null) }
     var statsPeriod by remember { mutableStateOf(CallStatsPeriod.TODAY) }
@@ -710,6 +711,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
         when {
             selectedCall != null -> selectedCall = null
             selectedContact != null -> selectedContact = null
+            tab == PhoneTab.CONTACTS && contactSearchExpanded -> { contactSearchExpanded = false; contactQuery = "" }
             tab != PhoneTab.RECENTS -> { tab = PhoneTab.RECENTS; filter = CallFilter.ALL; statsNumberFilter = null; statsScopeActive = false }
             else -> { /* Stay on Home instead of exiting the dialer. */ }
         }
@@ -817,11 +819,12 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         )
                     }
                 }
-                if (tab != PhoneTab.CONTACTS || selectedContact != null || selectedCall != null) {
+                if (tab != PhoneTab.CONTACTS || selectedContact != null || selectedCall != null || (tab == PhoneTab.CONTACTS && selectedContact == null && selectedCall == null)) {
                     Surface(shape = CircleShape, color = Color(0xFF262C33), onClick = {
                         when {
                             selectedCall != null -> selectedCall = null
                             selectedContact != null -> selectedContact = null
+                            tab == PhoneTab.CONTACTS -> { contactSearchExpanded = !contactSearchExpanded; if (!contactSearchExpanded) contactQuery = "" }
                             else -> tab = PhoneTab.CONTACTS
                         }
                     }) {
@@ -987,7 +990,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                     }
                                 }
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (recentCallsExpanded) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Surface(Modifier.weight(1f).clickable { showReminders = true }, color = Color(0xFF303740), shape = RoundedCornerShape(13.dp)) {
                                     Row(Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("◷", color = Color(0xFF9FC7FF), fontSize = 17.sp)
@@ -1005,7 +1008,6 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                             }
                         }
                     }
-                    if (recentCallsExpanded) {
                     Spacer(Modifier.height(10.dp))
                     if (data.canReadCalls) CallStatisticsPanel(
                         stats = stats,
@@ -1118,7 +1120,6 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                             }
                         }
                     }
-                    }
                 }
                 PhoneTab.CONTACTS -> {
                     Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(22.dp)) {
@@ -1137,7 +1138,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                    Surface(
+                    if (contactSearchExpanded) Surface(
                         modifier = Modifier.fillMaxWidth(),
                         color = Color(0xFF262C33),
                         shape = RoundedCornerShape(16.dp)
