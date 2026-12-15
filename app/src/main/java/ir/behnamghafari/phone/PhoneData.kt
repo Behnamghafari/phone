@@ -169,6 +169,32 @@ object PhoneDataReader {
     }.getOrDefault(emptyList())
 }
 
+object ContactSearch {
+    fun matches(contact: PhoneContact, query: String): Boolean {
+        val terms = query.trim().split(Regex("\\s+")).filter(String::isNotBlank)
+        if (terms.isEmpty()) return true
+        val fields = buildList {
+            add(contact.name)
+            addAll(contact.numbers)
+            add(contact.number)
+            addAll(contact.emails)
+            add(contact.company)
+            add(contact.jobTitle)
+            add(contact.address)
+            add(contact.note)
+            addAll(contact.categories)
+        }.filter(String::isNotBlank)
+        return terms.all { term ->
+            val normalizedTerm = PhoneNumberMatcher.normalize(term)
+            fields.any { field ->
+                field.contains(term, ignoreCase = true) ||
+                    (normalizedTerm.isNotEmpty() &&
+                        PhoneNumberMatcher.normalize(field).contains(normalizedTerm))
+            }
+        }
+    }
+}
+
 object PhoneNumberMatcher {
     fun normalize(value: String): String {
         val digits = buildString {
