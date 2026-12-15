@@ -7,6 +7,14 @@ import android.telecom.VideoProfile
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.util.IdentityHashMap
+
+data class InCallOther(
+    val key: Int,
+    val number: String,
+    val displayName: String,
+    val state: Int
+)
 
 data class InCallUiState(
     val number: String = "",
@@ -16,53 +24,93 @@ data class InCallUiState(
     val audioRoute: Int = CallAudioState.ROUTE_EARPIECE,
     val canHold: Boolean = false,
     val connectedAt: Long = 0L,
-    val ended: Boolean = false
+    val ended: Boolean = false,
+    val otherCalls: List<InCallOther> = emptyList()
 )
 
 object InCallController {
     var uiState by mutableStateOf(InCallUiState())
         private set
-    private var service: InCallService? = null
-    private var activeCall: Call? = null
 
-    private val callback = object : Call.Callback() {
-        override fun onStateChanged(call: Call, state: Int) = publish(call)
-        override fun onDetailsChanged(call: Call, details: Call.Details) = publish(call)
-    }
+    private var service: InCallService? = null
+    private val calls = mutableListOf<Call>()
+    private val callbacks = IdentityHashMap<Call, Call.Callback>()
+    private var activeCall: Call? = null
 
     fun attach(owner: InCallService, call: Call) {
         service = owner
-        activeCall?.unregisterCallback(callback)
-        activeCall = call
-        uiState = InCallUiState(ended = false)
-        call.registerCallback(callback)
-        publish(call)
+        if (!calls.contains(call)) {
+            calls.add(call)
+            val callback = object : Call.Callback() {
+                override fun onStateChanged(call: Call, state: Int) {
+                    if (state == Call.STATE_RINGING || activeCall == null) activeCall = call
+                    publish()
+                }
+                override fun onDetailsChanged(call: Call, details: Call.Details) = publish()
+                override fun onCallDestroyed(call: Call) = detach(call)
+            }
+            callbacks[call] = callback
+            call.registerCallback(callback)
+        }
+        if (activeCall == null || call.state == Call.STATE_RINGING) activeCall = call
+        publish()
     }
 
     fun detach(call: Call) {
-        if (activeCall === call) {
-            call.unregisterCallback(callback)
+        callbacks.remove(call)?.let { call.unregisterCallback(it) }
+        calls.remove(call)
+        if (activeCall === call) activeCall = chooseNextCall()
+        if (calls.isEmpty()) {
             activeCall = null
             service = null
-            uiState = uiState.copy(state = Call.STATE_DISCONNECTED, ended = true)
-        }
+            uiState = uiState.copy(state = Call.STATE_DISCONNECTED, ended = true, otherCalls = emptyList())
+        } else publish()
     }
 
-    private fun publish(call: Call) {
+    private fun chooseNextCall(): Call? =
+        calls.firstOrNull { it.state == Call.STATE_RINGING }
+            ?: calls.firstOrNull { it.state == Call.STATE_ACTIVE }
+            ?: calls.firstOrNull { it.state == Call.STATE_HOLDING }
+            ?: calls.lastOrNull()
+
+    private fun publish() {
+        val call = activeCall ?: return
         val details = call.details
         val handle = details.handle?.schemeSpecificPart.orEmpty()
-        val name = details.callerDisplayName?.takeIf { it.isNotBlank() }
-            ?: lookupContactName(handle)
+        val name = details.callerDisplayName?.takeIf { it.isNotBlank() } ?: lookupContactName(handle)
         val audio = service?.callAudioState
-        uiState = uiState.copy(
+        val others = calls.filter { it !== call }.map {
+            val otherNumber = it.details.handle?.schemeSpecificPart.orEmpty()
+            InCallOther(it.hashCode(), otherNumber,
+                it.details.callerDisplayName?.takeIf(String::isNotBlank) ?: lookupContactName(otherNumber), it.state)
+        }
+        uiState = InCallUiState(
             number = handle,
             displayName = name,
             state = call.state,
             isMuted = audio?.isMuted ?: uiState.isMuted,
             audioRoute = audio?.route ?: uiState.audioRoute,
             canHold = call.details.can(Call.Details.CAPABILITY_HOLD),
-            connectedAt = details.connectTimeMillis
+            connectedAt = details.connectTimeMillis,
+            ended = call.state == Call.STATE_DISCONNECTED,
+            otherCalls = others
         )
+    }
+
+    fun onAudioStateChanged(audio: CallAudioState) {
+        uiState = uiState.copy(isMuted = audio.isMuted, audioRoute = audio.route)
+    }
+
+    fun selectCall(key: Int) {
+        val target = calls.firstOrNull { it.hashCode() == key } ?: return
+        val current = activeCall
+        if (current === target) return
+        if (current?.state == Call.STATE_ACTIVE && current.details.can(Call.Details.CAPABILITY_HOLD)) {
+            runCatching { current.hold() }
+        }
+        activeCall = target
+        if (target.state == Call.STATE_HOLDING) runCatching { target.unhold() }
+        publish()
     }
 
     private fun lookupContactName(number: String): String {
@@ -71,31 +119,33 @@ object InCallController {
         return runCatching {
             val uri = android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI.buildUpon()
                 .appendPath(number).build()
-            owner.contentResolver.query(
-                uri,
+            owner.contentResolver.query(uri,
                 arrayOf(android.provider.ContactsContract.PhoneLookup.DISPLAY_NAME),
-                null, null, null
-            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else "" } ?: ""
+                null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else ""
+            } ?: ""
         }.getOrDefault("")
     }
 
     fun answer() { activeCall?.answer(VideoProfile.STATE_AUDIO_ONLY) }
-    fun reject() { activeCall?.disconnect() }
+    fun reject() { activeCall?.reject(false, null) }
     fun hangUp() { activeCall?.disconnect() }
     fun toggleHold() {
         val call = activeCall ?: return
+        if (!call.details.can(Call.Details.CAPABILITY_HOLD)) return
         if (call.state == Call.STATE_HOLDING) call.unhold() else call.hold()
     }
     fun toggleMute() {
         val owner = service ?: return
-        val next = !uiState.isMuted
-        owner.setMuted(next)
-        uiState = uiState.copy(isMuted = next)
+        owner.setMuted(!uiState.isMuted)
     }
     fun toggleSpeaker() {
         val owner = service ?: return
         val speakerOn = uiState.audioRoute == CallAudioState.ROUTE_SPEAKER
         owner.setAudioRoute(if (speakerOn) CallAudioState.ROUTE_EARPIECE else CallAudioState.ROUTE_SPEAKER)
-        uiState = uiState.copy(audioRoute = if (speakerOn) CallAudioState.ROUTE_EARPIECE else CallAudioState.ROUTE_SPEAKER)
     }
+    fun playDtmf(digit: Char) {
+        if (digit in "0123456789*#") activeCall?.playDtmfTone(digit)
+    }
+    fun stopDtmf() { activeCall?.stopDtmfTone() }
 }
