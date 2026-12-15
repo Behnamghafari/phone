@@ -1807,13 +1807,6 @@ private fun CallDetails(
     }
 }
 
-private fun formatCallDuration(seconds: Long): String {
-    val hours = seconds / 3600
-    val minutes = (seconds % 3600) / 60
-    val remainder = seconds % 60
-    return if (hours > 0) "${hours}:${minutes.toString().padStart(2, '0')}:${remainder.toString().padStart(2, '0')}"
-    else "${minutes}:${remainder.toString().padStart(2, '0')}"
-}
 
 @Composable
 private fun ContactMetric(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = Color(0xFFE4E8EE)) {
