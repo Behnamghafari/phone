@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.Image
@@ -307,7 +308,11 @@ private val phoneTranslations = mapOf(
     "مدت مکالمه" to "Talk time",
     "پاسخ‌داده‌شده" to "Answered",
     "تماس‌های مخاطب" to "Contact calls",
-    "نمایش همه تماس‌ها" to "Show all calls"
+    "نمایش همه تماس‌ها" to "Show all calls",
+    "آمار ارتباط با این فرد" to "Contact statistics",
+    "تمام تماس‌های قبلی" to "All previous calls",
+    "ازدست‌رفته" to "Missed",
+    "تماسی در این فیلتر وجود ندارد." to "No calls in this filter."
 )
 
 internal fun uiText(value: String): String = if (useEnglishUi) {
@@ -697,6 +702,15 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
     var backupDialogError by remember { mutableStateOf<String?>(null) }
     var noteTarget by remember { mutableStateOf<PhoneNoteTarget?>(null) }
 
+    BackHandler(enabled = true) {
+        when {
+            selectedCall != null -> selectedCall = null
+            selectedContact != null -> selectedContact = null
+            tab != PhoneTab.RECENTS -> { tab = PhoneTab.RECENTS; filter = CallFilter.ALL; statsNumberFilter = null; statsScopeActive = false }
+            else -> { /* Stay on Home instead of exiting the dialer. */ }
+        }
+    }
+
     val matches = remember(data.contacts, number) {
         if (number.isBlank()) emptyList() else data.contacts.filter { PhoneNumberMatcher.matches(it.name, it.numbers.joinToString(" "), number) }.take(5)
     }
@@ -847,6 +861,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     call = currentCall,
                     contact = data.contacts.firstOrNull { contact -> contact.numbers.any { PhoneNumberMatcher.normalize(it) == PhoneNumberMatcher.normalize(currentCall.number) } },
                     note = callNotes[currentCall.id].orEmpty(),
+                    contactCalls = data.calls.filter { PhoneNumberMatcher.normalize(it.number) == PhoneNumberMatcher.normalize(currentCall.number) }.sortedByDescending { it.dateMillis },
                     isBlocked = PhoneNumberMatcher.normalize(currentCall.number) in blockedNumbers,
                     isSpam = PhoneNumberMatcher.normalize(currentCall.number) in spamNumbers,
                     onCall = onDial, onSms = onSms, onWhatsApp = onWhatsApp, onTelegram = onTelegram,
@@ -1615,6 +1630,7 @@ private fun CallDetails(
     call: RecentCall,
     contact: PhoneContact?,
     note: String,
+    contactCalls: List<RecentCall>,
     isBlocked: Boolean,
     isSpam: Boolean,
     onCall: (String) -> Unit,
@@ -1627,6 +1643,14 @@ private fun CallDetails(
     onToggleSpam: () -> Unit
 ) {
     val displayName = contact?.name ?: call.name ?: uiText("شماره ناشناس")
+    var historyFilter by remember(call.number) { mutableStateOf("all") }
+    val incomingCount = contactCalls.count { it.type == android.provider.CallLog.Calls.INCOMING_TYPE }
+    val outgoingCount = contactCalls.count { it.type == android.provider.CallLog.Calls.OUTGOING_TYPE }
+    val missedCount = contactCalls.count { it.type == android.provider.CallLog.Calls.MISSED_TYPE }
+    val rejectedCount = contactCalls.count { it.type == android.provider.CallLog.Calls.REJECTED_TYPE }
+    val blockedCount = contactCalls.count { it.type == android.provider.CallLog.Calls.BLOCKED_TYPE }
+    val answeredCount = contactCalls.count { it.durationSeconds > 0 }
+    val visibleHistory = contactCalls.filter { item -> when(historyFilter) { "incoming" -> item.type == android.provider.CallLog.Calls.INCOMING_TYPE; "outgoing" -> item.type == android.provider.CallLog.Calls.OUTGOING_TYPE; "missed" -> item.type == android.provider.CallLog.Calls.MISSED_TYPE; "rejected" -> item.type == android.provider.CallLog.Calls.REJECTED_TYPE; "blocked" -> item.type == android.provider.CallLog.Calls.BLOCKED_TYPE; else -> true } }
     val status = when (call.type) {
         android.provider.CallLog.Calls.INCOMING_TYPE -> uiText("تماس ورودی")
         android.provider.CallLog.Calls.OUTGOING_TYPE -> uiText("تماس خروجی")
@@ -1651,6 +1675,58 @@ private fun CallDetails(
                     DetailAction(uiText("پیامک"), "✉", Modifier.weight(1f)) { onSms(call.number) }
                     DetailAction(uiText("واتساپ"), "W", Modifier.weight(1f)) { onWhatsApp(call.number) }
                     DetailAction(uiText("تلگرام"), "➤", Modifier.weight(1f)) { onTelegram(call.number) }
+                }
+            }
+        }
+                Surface(Modifier.fillMaxWidth(), color = Color(0xFF262C33), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Text(uiText("آمار ارتباط با این فرد"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    ContactMetric(uiText("کل تماس‌ها"), contactCalls.size.toString(), Modifier.weight(1f), Color(0xFF9FC7FF))
+                    ContactMetric(uiText("پاسخ‌داده‌شده"), answeredCount.toString(), Modifier.weight(1f), Color(0xFF59BC79))
+                    ContactMetric(uiText("ناموفق"), (contactCalls.size - answeredCount).toString(), Modifier.weight(1f), Color(0xFFFF8585))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    ContactMetric(uiText("دریافتی"), incomingCount.toString(), Modifier.weight(1f), Color(0xFF9FC7FF))
+                    ContactMetric(uiText("ارسالی"), outgoingCount.toString(), Modifier.weight(1f), Color(0xFFC5A8FF))
+                    ContactMetric(uiText("ازدست‌رفته"), missedCount.toString(), Modifier.weight(1f), Color(0xFFFF8585))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    ContactMetric(uiText("ردشده"), rejectedCount.toString(), Modifier.weight(1f), Color(0xFFFFB86B))
+                    ContactMetric(uiText("مسدودشده"), blockedCount.toString(), Modifier.weight(1f), Color(0xFFFF8585))
+                    ContactMetric(uiText("مدت مکالمه"), formatCallDuration(contactCalls.filter { it.durationSeconds > 0 }.sumOf { it.durationSeconds }), Modifier.weight(1f), Color(0xFF59BC79))
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(uiText("تمام تماس‌های قبلی"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
+                Spacer(Modifier.weight(1f))
+                Text(visibleHistory.size.toString(), color = Color(0xFF9CA5B1), fontSize = 12.sp)
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("all" to "همه", "incoming" to "ورودی", "outgoing" to "خروجی", "missed" to "از دست‌رفته", "rejected" to "ردشده", "blocked" to "مسدودشده").forEach { (key, title) ->
+                    FilterChip(selected = historyFilter == key, onClick = { historyFilter = key }, label = { Text(uiText(title), fontSize = 11.sp) })
+                }
+            }
+            if (visibleHistory.isEmpty()) {
+                Text(uiText("تماسی در این فیلتر وجود ندارد."), Modifier.fillMaxWidth().padding(16.dp), color = Color(0xFF9CA5B1), textAlign = TextAlign.Center)
+            } else {
+                Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(20.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                        visibleHistory.forEachIndexed { index, item ->
+                            if (index > 0) HorizontalDivider(color = Color(0xFF3B424B))
+                            Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(uiText(item.typeLabel), color = Color(0xFFE4E8EE), fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                                    Text(item.dateLabel.toEnglishDigits(), color = Color(0xFF9CA5B1), fontSize = 11.sp)
+                                }
+                                Text(if (item.durationSeconds > 0) formatCallDuration(item.durationSeconds) else "—", color = Color(0xFFB7BEC8), fontSize = 12.sp)
+                                Spacer(Modifier.width(10.dp))
+                                TextButton(onClick = { onCall(item.number) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(uiText("تماس"), fontSize = 11.sp) }
+                            }
+                        }
+                    }
                 }
             }
         }
