@@ -831,7 +831,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         )
                     }
                 }
-                if (tab != PhoneTab.CONTACTS || selectedContact != null || selectedCall != null || (tab == PhoneTab.CONTACTS && selectedContact == null && selectedCall == null)) {
+                if (tab != PhoneTab.CONTACTS || selectedContact != null || selectedCall != null) {
                     Surface(shape = CircleShape, color = Color(0xFF262C33), onClick = {
                         when {
                             selectedCall != null -> selectedCall = null
@@ -1146,6 +1146,13 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                 }
                                 Surface(shape = CircleShape, color = Color(0xFF303740), onClick = { showDuplicates = true }) {
                                     Icon(Icons.Default.MergeType, uiText("ادغام تکراری‌ها"), Modifier.padding(10.dp), tint = Color(0xFFB7BEC8))
+                                }
+                                Spacer(Modifier.width(7.dp))
+                                Surface(shape = CircleShape, color = Color(0xFF303740), onClick = {
+                                    contactSearchExpanded = !contactSearchExpanded
+                                    if (!contactSearchExpanded) contactQuery = ""
+                                }) {
+                                    Icon(Icons.Default.Search, uiText("جست‌وجو"), Modifier.padding(10.dp), tint = Color(0xFF9FC7FF))
                                 }
                                 Spacer(Modifier.width(7.dp))
                                 Surface(shape = CircleShape, color = Color(0xFF30463D), onClick = { editorContact = null; editorOpen = true }) {
