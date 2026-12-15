@@ -64,7 +64,7 @@ object CallReminderStore {
     fun showNotification(context: Context, id: Long, number: String, name: String) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "یادآوری تماس", NotificationManager.IMPORTANCE_HIGH))
-        val dialIntent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null), context, MainActivity::class.java)
+        val dialIntent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))
         val content = PendingIntent.getActivity(context, id.toInt(), dialIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID).setSmallIcon(android.R.drawable.ic_menu_call)
             .setContentTitle("زمان تماس رسیده").setContentText("با ${name.ifBlank { number }} تماس بگیر")
