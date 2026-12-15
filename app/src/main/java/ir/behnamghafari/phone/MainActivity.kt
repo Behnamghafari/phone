@@ -198,6 +198,8 @@ class MainActivity : ComponentActivity() {
         withWriteContacts {
             runCatching {
                 ContactWriter.delete(contentResolver, contactId)
+                CallNotesStore.deleteContactNote(this, contactId)
+                privateContactNotes = CallNotesStore.readContactNotes(this)
                 favoriteIds = favoriteIds - contactId
                 getSharedPreferences("phone_local", Context.MODE_PRIVATE).edit()
                     .remove("contact_categories_$contactId")
@@ -212,6 +214,8 @@ class MainActivity : ComponentActivity() {
         withWriteContacts {
             runCatching {
                 ContactWriter.merge(contentResolver, firstId, secondId)
+                CallNotesStore.mergeContactNotes(this, firstId, secondId)
+                privateContactNotes = CallNotesStore.readContactNotes(this)
                 val updated = favoriteIds.toMutableSet()
                 if (updated.remove(secondId)) updated.add(firstId)
                 val prefs = getSharedPreferences("phone_local", Context.MODE_PRIVATE)
