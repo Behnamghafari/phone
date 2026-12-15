@@ -41,6 +41,8 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.MergeType
@@ -118,6 +120,8 @@ private val phoneTranslations = mapOf(
     "پاک کردن" to "Clear",
     "نگه‌داشتن صفر برای واردکردن +" to "Long-press 0 to enter +",
     "تماس‌های اخیر" to "Recent calls",
+    "امکانات تماس" to "Call tools",
+    "بستن امکانات" to "Hide tools",
     "ضبط مکالمات" to "Call recordings",
     "هنوز ضبطی برای این مخاطب وجود ندارد." to "No recordings for this contact yet.",
     "ضبط تماس" to "Call recording",
@@ -978,16 +982,14 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                     Text(uiText("تماس‌های اخیر"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
                                     Text(uiText("مرور تماس‌ها و ارتباطات"), fontSize = 11.sp, color = Color(0xFF9CA5B1))
                                 }
-                                if (recentCallsExpanded) {
-                                    TextButton(onClick = { recentFiltersExpanded = !recentFiltersExpanded }) {
-                                        Text(if (recentFiltersExpanded) uiText("بستن فیلتر") else uiText("فیلتر"), fontSize = 11.sp)
-                                    }
+                                TextButton(onClick = { recentFiltersExpanded = !recentFiltersExpanded }) {
+                                    Text(if (recentFiltersExpanded) uiText("بستن فیلتر") else uiText("فیلتر"), fontSize = 11.sp)
                                 }
                                 TextButton(onClick = {
                                     recentCallsExpanded = !recentCallsExpanded
                                     if (!recentCallsExpanded) recentFiltersExpanded = false
                                 }) {
-                                    Text(if (recentCallsExpanded) "⌃ " + uiText("بستن") else "⌄ " + uiText("نمایش"), fontSize = 11.sp)
+                                    Text(if (recentCallsExpanded) "⌃ " + uiText("بستن امکانات") else "⌄ " + uiText("امکانات تماس"), fontSize = 11.sp)
                                 }
                                 Box {
                                     Surface(shape = CircleShape, color = Color(0xFF303740), onClick = { backupMenuExpanded = true }) {
@@ -1729,7 +1731,7 @@ private fun CallRecordingRow(recording: CallRecording) {
     var playing by remember(recording.id) { mutableStateOf(false) }
     var player by remember(recording.id) { mutableStateOf<MediaPlayer?>(null) }
     DisposableEffect(recording.id) {
-        onDispose { runCatching { player?.release() }; player = null }
+        onDispose { runCatching { player?.release() } }
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
