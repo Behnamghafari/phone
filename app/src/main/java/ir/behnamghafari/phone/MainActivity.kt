@@ -266,6 +266,9 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
     var selectedContact by remember { mutableStateOf<PhoneContact?>(null) }
     var showFavoritesOnly by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var contactFilter by remember { mutableStateOf("all") }
+    var contactSort by remember { mutableStateOf("name") }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
     var editorContact by remember { mutableStateOf<PhoneContact?>(null) }
     var editorOpen by remember { mutableStateOf(false) }
     var deleteConfirmation by remember { mutableStateOf<PhoneContact?>(null) }
@@ -282,9 +285,21 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
     val availableCategories = remember(data.contacts) {
         data.contacts.flatMap { it.categories }.distinct().sorted()
     }
-    val contacts = remember(data.contacts, contactQuery, selectedCategory) {
+    val callStats = remember(data.calls) {
+        val counts = mutableMapOf<String, Int>()
+        val latest = mutableMapOf<String, Long>()
+        data.calls.forEach { call ->
+            val key = PhoneNumberMatcher.normalize(call.number)
+            if (key.isNotBlank()) {
+                counts[key] = (counts[key] ?: 0) + 1
+                latest[key] = maxOf(latest[key] ?: 0L, call.dateMillis)
+            }
+        }
+        counts to latest
+    }
+    val contacts = remember(data.contacts, contactQuery, selectedCategory, contactFilter, contactSort, showFavoritesOnly, callStats) {
         val terms = contactQuery.trim().split(Regex("\\s+")).filter(String::isNotBlank)
-        data.contacts.filter { contact ->
+        val filtered = data.contacts.filter { contact ->
             val searchable = buildList {
                 add(contact.name)
                 addAll(contact.numbers)
@@ -295,10 +310,26 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
                 add(contact.note)
                 addAll(contact.categories)
             }.joinToString(" ")
-            val matchesQuery = terms.all { term ->
-                PhoneNumberMatcher.matches(searchable, searchable, term)
-            }
-            matchesQuery && (selectedCategory == null || contact.categories.any { it.equals(selectedCategory, ignoreCase = true) })
+            val matchesQuery = terms.all { term -> PhoneNumberMatcher.matches(searchable, searchable, term) }
+            val hasExtraInfo = contact.emails.isNotEmpty() || contact.company.isNotBlank() ||
+                contact.jobTitle.isNotBlank() || contact.address.isNotBlank() || contact.note.isNotBlank() ||
+                contact.categories.isNotEmpty()
+            matchesQuery &&
+                (selectedCategory == null || contact.categories.any { it.equals(selectedCategory, ignoreCase = true) }) &&
+                (!showFavoritesOnly || contact.isFavorite) &&
+                when (contactFilter) {
+                    "no_phone" -> contact.numbers.isEmpty()
+                    "incomplete" -> !hasExtraInfo
+                    else -> true
+                }
+        }
+        val counts = callStats.first
+        val latest = callStats.second
+        when (contactSort) {
+            "company" -> filtered.sortedWith(compareBy<PhoneContact> { it.company.isBlank() }.thenBy { it.company.lowercase() }.thenBy { it.name.lowercase() })
+            "last_call" -> filtered.sortedByDescending { contact -> contact.numbers.maxOfOrNull { latest[PhoneNumberMatcher.normalize(it)] ?: 0L } ?: 0L }
+            "most_calls" -> filtered.sortedByDescending { contact -> contact.numbers.sumOf { counts[PhoneNumberMatcher.normalize(it)] ?: 0 } }
+            else -> filtered.sortedBy { it.name.lowercase() }
         }
     }
     val groups = remember(data.calls, filter) {
@@ -460,10 +491,36 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         FilterChip(selected = !showFavoritesOnly, onClick = { showFavoritesOnly = false }, label = { Text("همه") })
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(6.dp))
                         FilterChip(selected = showFavoritesOnly, onClick = { showFavoritesOnly = true }, label = { Text("علاقه‌مندی‌ها") })
                         Spacer(Modifier.weight(1f))
-                        Text("${data.contacts.count { it.isFavorite }} مورد", color = Color(0xFF85858E), fontSize = 11.sp)
+                        Box {
+                            TextButton(onClick = { sortMenuExpanded = true }) {
+                                Text(
+                                    when (contactSort) {
+                                        "company" -> "شرکت"
+                                        "last_call" -> "آخرین تماس"
+                                        "most_calls" -> "بیشترین تماس"
+                                        else -> "نام"
+                                    },
+                                    fontSize = 11.sp
+                                )
+                                Icon(Icons.Default.Search, null, Modifier.size(15.dp))
+                            }
+                            DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
+                                listOf("name" to "نام", "company" to "شرکت", "last_call" to "آخرین تماس", "most_calls" to "بیشترین تماس").forEach { (key, title) ->
+                                    DropdownMenuItem(
+                                        text = { Text(title) },
+                                        onClick = { contactSort = key; sortMenuExpanded = false }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = contactFilter == "all", onClick = { contactFilter = "all" }, label = { Text("همه", fontSize = 11.sp) })
+                        FilterChip(selected = contactFilter == "no_phone", onClick = { contactFilter = if (contactFilter == "no_phone") "all" else "no_phone" }, label = { Text("بدون شماره", fontSize = 11.sp) })
+                        FilterChip(selected = contactFilter == "incomplete", onClick = { contactFilter = if (contactFilter == "incomplete") "all" else "incomplete" }, label = { Text("بدون اطلاعات تکمیلی", fontSize = 11.sp) })
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
@@ -496,10 +553,10 @@ private fun PhoneHome(data: PhoneData, onRefresh: () -> Unit, onRequestPermissio
                         }
                     }
                     Spacer(Modifier.height(7.dp))
-                    val visibleContacts = contacts.filter { !showFavoritesOnly || it.isFavorite }
+                    val visibleContacts = contacts
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            if (contactQuery.isBlank() && selectedCategory == null) "فهرست مخاطبین" else "نتایج جست‌وجو",
+                            if (contactQuery.isBlank() && selectedCategory == null && contactFilter == "all") "فهرست مخاطبین" else "نتایج مخاطبین",
                             fontSize = 11.sp, color = Color(0xFF85858E)
                         )
                         Spacer(Modifier.weight(1f))
@@ -557,12 +614,12 @@ private fun ContactRow(contact: PhoneContact, onOpen: () -> Unit, onCall: () -> 
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f)) {
             Text(contact.name, fontWeight = FontWeight.SemiBold, color = Color(0xFF222229))
-            Text(contact.number, color = Color(0xFF85858E), fontSize = 12.sp)
+            Text(contact.number.ifBlank { "شماره‌ای ثبت نشده" }, color = Color(0xFF85858E), fontSize = 12.sp)
         }
         IconButton(onClick = onToggleFavorite) {
             Icon(if (contact.isFavorite) Icons.Default.Star else Icons.Default.StarBorder, "علاقه‌مندی", tint = if (contact.isFavorite) Color(0xFFE3A329) else Color(0xFF9A9AA2))
         }
-        IconButton(onClick = onCall) { Icon(Icons.Default.Call, "تماس", tint = Color(0xFF20A66A)) }
+        IconButton(onClick = onCall, enabled = contact.number.isNotBlank()) { Icon(Icons.Default.Call, "تماس", tint = if (contact.number.isNotBlank()) Color(0xFF20A66A) else Color(0xFFBDBDC3)) }
     }
 }
 
