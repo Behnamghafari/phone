@@ -198,7 +198,7 @@ object ContactWriter {
 }
 
 @Composable
-fun ContactEditorDialog(contact: PhoneContact?, onDismiss: () -> Unit, onSave: (String, List<String>, String?, List<String>, String, String, String, String) -> Unit) {
+fun ContactEditorDialog(contact: PhoneContact?, onDismiss: () -> Unit, onSave: (String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit) {
     var name by remember(contact?.id) { mutableStateOf(contact?.name.orEmpty()) }
     var phones by remember(contact?.id) { mutableStateOf(contact?.numbers?.joinToString("\n").orEmpty()) }
     var photoUri by remember(contact?.id) { mutableStateOf(contact?.photoUri) }
@@ -207,6 +207,7 @@ fun ContactEditorDialog(contact: PhoneContact?, onDismiss: () -> Unit, onSave: (
     var jobTitle by remember(contact?.id) { mutableStateOf(contact?.jobTitle.orEmpty()) }
     var address by remember(contact?.id) { mutableStateOf(contact?.address.orEmpty()) }
     var note by remember(contact?.id) { mutableStateOf(contact?.note.orEmpty()) }
+    var categories by remember(contact?.id) { mutableStateOf(contact?.categories?.joinToString(", ").orEmpty()) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) photoUri = uri.toString()
     }
@@ -237,6 +238,10 @@ fun ContactEditorDialog(contact: PhoneContact?, onDismiss: () -> Unit, onSave: (
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("یادداشت شخصی") }, minLines = 3)
                 Spacer(Modifier.height(8.dp))
+                OutlinedTextField(categories, { categories = it }, Modifier.fillMaxWidth(), label = { Text("دسته‌بندی‌ها") }, placeholder = { Text("مثلاً خانواده، دوستان، همکاران") })
+                Spacer(Modifier.height(4.dp))
+                Text("چند برچسب را با ویرگول جدا کن.", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { imagePicker.launch("image/*") }) {
                     Text(if (photoUri == null) "انتخاب عکس از گالری" else "تغییر عکس انتخاب‌شده")
                 }
@@ -245,7 +250,7 @@ fun ContactEditorDialog(contact: PhoneContact?, onDismiss: () -> Unit, onSave: (
         },
         confirmButton = {
             TextButton(enabled = name.isNotBlank() && parsedNumbers.isNotEmpty(),
-                onClick = { onSave(name.trim(), parsedNumbers, photoUri, emails.split('\n').map(String::trim).filter(String::isNotBlank), company, jobTitle, address, note) }) { Text("ذخیره") }
+                onClick = { onSave(name.trim(), parsedNumbers, photoUri, emails.split('\n').map(String::trim).filter(String::isNotBlank), company, jobTitle, address, note, categories.split(',', '،').map(String::trim).filter(String::isNotBlank).distinct()) }) { Text("ذخیره") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
     )
