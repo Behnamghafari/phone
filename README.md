@@ -26,3 +26,10 @@ GitHub Actions runs unit tests, builds the debug APK, and stores it as a workflo
 ## Latest fix
 
 - Version 1.0.6 fixes startup initialization by deferring SharedPreferences reads until the Activity is created.
+
+
+## Language and number formatting
+
+- The interface follows the device language: Persian uses right-to-left layout; other supported system languages use left-to-right layout with English labels.
+- Phone numbers and numeric keypad digits are always displayed with Latin digits (0–9).
+- The in-call screen follows the same language and layout direction.
