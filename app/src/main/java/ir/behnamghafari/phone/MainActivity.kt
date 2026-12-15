@@ -817,7 +817,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         )
                     }
                 }
-                if (tab != PhoneTab.CONTACTS) {
+                if (tab != PhoneTab.CONTACTS || selectedContact != null || selectedCall != null) {
                     Surface(shape = CircleShape, color = Color(0xFF262C33), onClick = {
                         when {
                             selectedCall != null -> selectedCall = null
@@ -825,7 +825,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                             else -> tab = PhoneTab.CONTACTS
                         }
                     }) {
-                        Icon(Icons.Default.Search, uiText("جست‌وجو"), Modifier.padding(11.dp), tint = Color(0xFFB7BEC8))
+                        Icon(if (selectedCall != null || selectedContact != null) Icons.Default.ArrowBack else Icons.Default.Search, uiText(if (selectedCall != null || selectedContact != null) "بازگشت" else "جست‌وجو"), Modifier.padding(11.dp), tint = Color(0xFFB7BEC8))
                     }
                     Spacer(Modifier.width(7.dp))
                 }
