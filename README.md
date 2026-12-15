@@ -1,1 +1,24 @@
-# phone
+# Phone
+
+A modern Android phone app designed to become the device's default dialer.
+
+## Product direction
+
+- Minimal, polished Persian-first interface with RTL support.
+- Default Dialer integration using Android Telecom.
+- Contacts, recent calls, and a dedicated in-call experience.
+- Per-number actions for calls, SMS, WhatsApp, and Telegram.
+- Iranian caller identification using lawful public sources, with source and confidence indicators.
+- Contact discovery limited to public, authorized data and privacy-respecting matching.
+
+## Android
+
+- Kotlin and Jetpack Compose
+- AndroidX and Android Telecom
+- Minimum SDK: 26
+- Compile / Target SDK: 35
+- Application ID: `ir.behnamghafari.phone`
+
+## Build and tests
+
+GitHub Actions runs unit tests, builds the debug APK, and stores it as a workflow artifact. Each development build increments the app version before testing.
