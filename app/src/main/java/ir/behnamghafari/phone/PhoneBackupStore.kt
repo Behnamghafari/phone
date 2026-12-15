@@ -1,8 +1,6 @@
 package ir.behnamghafari.phone
 
 import android.content.Context
-import android.net.Uri
-import android.provider.CallLog
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
