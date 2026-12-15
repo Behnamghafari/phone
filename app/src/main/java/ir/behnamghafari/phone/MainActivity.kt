@@ -275,7 +275,9 @@ private val phoneTranslations = mapOf(
     "مسدودها · " to "Blocked · ",
     "یادآوری‌ها · " to "Reminders · ",
     "فیلتر مخاطب: " to "Contact filter: ",
-    " مخاطب " to " contact "
+    " مخاطب " to " contact ",
+    "ردشده" to "Rejected",
+    "مسدودشده" to "Blocked"
 )
 
 internal fun uiText(value: String): String = if (useEnglishUi) {
@@ -767,7 +769,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     privateNote = privateContactNotes[currentContact.id].orEmpty(),
                     callNotes = callNotes,
                     onEditPrivateNote = { noteTarget = PhoneNoteTarget(true, currentContact.id, currentContact.name, privateContactNotes[currentContact.id].orEmpty()) },
-                    onEditCallNote = { call -> noteTarget = PhoneNoteTarget(false, call.id, call.typeLabel + " · " + call.dateLabel, callNotes[call.id].orEmpty()) },
+                    onEditCallNote = { call -> noteTarget = PhoneNoteTarget(false, call.id, uiText(call.typeLabel) + " · " + call.dateLabel.toEnglishDigits(), callNotes[call.id].orEmpty()) },
                     onToggleFavorite = {
                         onToggleFavorite(currentContact.id)
                         selectedContact = currentContact.copy(isFavorite = !currentContact.isFavorite)
@@ -883,7 +885,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                     Row(Modifier.fillMaxWidth().clickable { expandedGroup = if (expandedGroup == key) null else key }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
                                             Text(latest.name ?: latest.number.toEnglishDigits().ifBlank { uiText("شماره ناشناس") }, fontWeight = FontWeight.SemiBold)
-                                            Text(latest.typeLabel + "  •  " + latest.dateLabel + if (calls.size > 1) "  •  " + calls.size + uiText(" تماس") else "",
+                                            Text(uiText(latest.typeLabel) + "  •  " + latest.dateLabel.toEnglishDigits() + if (calls.size > 1) "  •  " + calls.size + uiText(" تماس") else "",
                                                 color = Color(0xFF85858E), fontSize = 12.sp)
                                             if (latest.name != null) Text(latest.number.toEnglishDigits(), color = Color(0xFF85858E), fontSize = 12.sp)
                                             if (PhoneNumberMatcher.normalize(latest.number) in blockedNumbers) {
@@ -914,7 +916,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                         calls.drop(1).forEach { old ->
                                             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Column(Modifier.weight(1f)) {
-                                                    Text(old.typeLabel, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                                    Text(uiText(old.typeLabel), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                                     Text(old.dateLabel.toEnglishDigits(), fontSize = 11.sp, color = Color(0xFF85858E))
                                                 }
                                                 TextButton(onClick = { noteTarget = PhoneNoteTarget(false, old.id, old.typeLabel + " · " + old.dateLabel, callNotes[old.id].orEmpty()) }, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) { Text(uiText("یادداشت"), fontSize = 10.sp) }
@@ -1386,7 +1388,7 @@ private fun ContactDetails(
                                 }
                                 Spacer(Modifier.width(11.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(call.typeLabel, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF292930))
+                                    Text(uiText(call.typeLabel), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF292930))
                                     Text(call.dateLabel.toEnglishDigits(), fontSize = 11.sp, color = Color(0xFF898992))
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
