@@ -33,12 +33,7 @@ data class CallStatistics(
     val frequentContacts: List<CallStatsContact> = emptyList()
 )
 
-fun calculateCallStatistics(
-    calls: List<RecentCall>,
-    period: CallStatsPeriod,
-    nowMillis: Long = System.currentTimeMillis()
-): CallStatistics {
-    val start = when (period) {
+fun callStatsStartMillis(period: CallStatsPeriod, nowMillis: Long = System.currentTimeMillis()): Long = when (period) {
         CallStatsPeriod.ALL -> Long.MIN_VALUE
         CallStatsPeriod.TODAY -> Calendar.getInstance().run {
             timeInMillis = nowMillis
@@ -67,6 +62,13 @@ fun calculateCallStatistics(
             timeInMillis
         }
     }
+
+fun calculateCallStatistics(
+    calls: List<RecentCall>,
+    period: CallStatsPeriod,
+    nowMillis: Long = System.currentTimeMillis()
+): CallStatistics {
+    val start = callStatsStartMillis(period, nowMillis)
     val selected = calls.filter { it.dateMillis >= start && it.dateMillis <= nowMillis }
     val incoming = selected.count { it.type == CallLog.Calls.INCOMING_TYPE }
     val outgoing = selected.count { it.type == CallLog.Calls.OUTGOING_TYPE }
@@ -128,6 +130,7 @@ fun CallStatisticsPanel(
     onShowMissed: () -> Unit,
     onSelectNumber: (CallStatsContact) -> Unit
 ) {
+    var detailsExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.foundation.layout.Column(
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
     ) {
@@ -146,6 +149,9 @@ fun CallStatisticsPanel(
                 fontSize = 10.sp,
                 color = Color(0xFF777780)
             )
+            androidx.compose.material3.TextButton(onClick = { detailsExpanded = !detailsExpanded }) {
+                androidx.compose.material3.Text(if (detailsExpanded) "جزئیات کمتر" else "جزئیات بیشتر", fontSize = 10.sp)
+            }
         }
         androidx.compose.foundation.layout.Row(
             modifier = Modifier.fillMaxWidth(),
@@ -169,6 +175,7 @@ fun CallStatisticsPanel(
             StatTile("خروجی", stats.outgoing.toString(), Color(0xFF7B61B5), Modifier.weight(1f), onShowOutgoing)
             StatTile("ازدست‌رفته", stats.missed.toString(), Color(0xFFD04B4B), Modifier.weight(1f), onShowMissed)
         }
+        if (detailsExpanded) {
         androidx.compose.foundation.layout.Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(7.dp)
@@ -229,6 +236,7 @@ fun CallStatisticsPanel(
                     }
                 }
             }
+        }
         }
     }
 }
