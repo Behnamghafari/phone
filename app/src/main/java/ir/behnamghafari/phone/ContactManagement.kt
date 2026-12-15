@@ -43,7 +43,10 @@ fun duplicateContactPairs(contacts: List<PhoneContact>): List<DuplicateContactPa
 }
 
 object ContactWriter {
-    fun save(resolver: ContentResolver, contactId: Long?, name: String, numbers: List<String>, photoBytes: ByteArray?) {
+    fun save(
+        resolver: ContentResolver, contactId: Long?, name: String, numbers: List<String>, photoBytes: ByteArray?,
+        emails: List<String>, company: String, jobTitle: String, address: String, note: String
+    ) {
         require(name.isNotBlank()) { "نام مخاطب خالی است" }
         val cleanNumbers = numbers.map(String::trim).filter(String::isNotBlank)
             .distinctBy(PhoneNumberMatcher::normalize)
@@ -116,6 +119,54 @@ object ContactWriter {
                     .build()
             }
         }
+        val detailTypes = listOf(
+            ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE,
+            ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE,
+            ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE,
+            ContactsContract.CommonDataKinds.Note.CONTENT_ITEM_TYPE
+        )
+        if (rawId != null) {
+            detailTypes.forEach { mime ->
+                operations += ContentProviderOperation.newDelete(ContactsContract.Data.CONTENT_URI)
+                    .withSelection(
+                        "${ContactsContract.Data.RAW_CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?",
+                        arrayOf(rawId.toString(), mime)
+                    ).build()
+            }
+        }
+        val targetRawIdBackRef = rawId == null
+        emails.map(String::trim).filter(String::isNotBlank).distinct().forEach { email ->
+            val op = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE)
+                .withValue(ContactsContract.CommonDataKinds.Email.ADDRESS, email)
+                .withValue(ContactsContract.CommonDataKinds.Email.TYPE, ContactsContract.CommonDataKinds.Email.TYPE_WORK)
+            operations += if (targetRawIdBackRef) op.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0).build()
+                else op.withValue(ContactsContract.Data.RAW_CONTACT_ID, rawId).build()
+        }
+        if (company.isNotBlank() || jobTitle.isNotBlank()) {
+            val op = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE)
+                .withValue(ContactsContract.CommonDataKinds.Organization.COMPANY, company.trim())
+                .withValue(ContactsContract.CommonDataKinds.Organization.TITLE, jobTitle.trim())
+                .withValue(ContactsContract.CommonDataKinds.Organization.TYPE, ContactsContract.CommonDataKinds.Organization.TYPE_WORK)
+            operations += if (targetRawIdBackRef) op.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0).build()
+                else op.withValue(ContactsContract.Data.RAW_CONTACT_ID, rawId).build()
+        }
+        if (address.isNotBlank()) {
+            val op = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE)
+                .withValue(ContactsContract.CommonDataKinds.StructuredPostal.FORMATTED_ADDRESS, address.trim())
+                .withValue(ContactsContract.CommonDataKinds.StructuredPostal.TYPE, ContactsContract.CommonDataKinds.StructuredPostal.TYPE_WORK)
+            operations += if (targetRawIdBackRef) op.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0).build()
+                else op.withValue(ContactsContract.Data.RAW_CONTACT_ID, rawId).build()
+        }
+        if (note.isNotBlank()) {
+            val op = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Note.CONTENT_ITEM_TYPE)
+                .withValue(ContactsContract.CommonDataKinds.Note.NOTE, note.trim())
+            operations += if (targetRawIdBackRef) op.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0).build()
+                else op.withValue(ContactsContract.Data.RAW_CONTACT_ID, rawId).build()
+        }
         resolver.applyBatch(ContactsContract.AUTHORITY, operations)
     }
 
@@ -147,10 +198,15 @@ object ContactWriter {
 }
 
 @Composable
-fun ContactEditorDialog(contact: PhoneContact?, onDismiss: () -> Unit, onSave: (String, List<String>, String?) -> Unit) {
+fun ContactEditorDialog(contact: PhoneContact?, onDismiss: () -> Unit, onSave: (String, List<String>, String?, List<String>, String, String, String, String) -> Unit) {
     var name by remember(contact?.id) { mutableStateOf(contact?.name.orEmpty()) }
     var phones by remember(contact?.id) { mutableStateOf(contact?.numbers?.joinToString("\n").orEmpty()) }
     var photoUri by remember(contact?.id) { mutableStateOf(contact?.photoUri) }
+    var emails by remember(contact?.id) { mutableStateOf(contact?.emails?.joinToString("\n").orEmpty()) }
+    var company by remember(contact?.id) { mutableStateOf(contact?.company.orEmpty()) }
+    var jobTitle by remember(contact?.id) { mutableStateOf(contact?.jobTitle.orEmpty()) }
+    var address by remember(contact?.id) { mutableStateOf(contact?.address.orEmpty()) }
+    var note by remember(contact?.id) { mutableStateOf(contact?.note.orEmpty()) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) photoUri = uri.toString()
     }
@@ -168,6 +224,19 @@ fun ContactEditorDialog(contact: PhoneContact?, onDismiss: () -> Unit, onSave: (
                 OutlinedTextField(phones, { phones = it }, Modifier.fillMaxWidth().heightIn(min = 105.dp),
                     label = { Text("شماره‌ها") }, placeholder = { Text("هر شماره در یک خط") }, minLines = 3)
                 Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(14.dp))
+                Text("اطلاعات تکمیلی", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(emails, { emails = it }, Modifier.fillMaxWidth(), label = { Text("ایمیل‌ها") }, placeholder = { Text("هر ایمیل در یک خط") }, minLines = 2)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(company, { company = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("شرکت") })
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(jobTitle, { jobTitle = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("عنوان شغلی") })
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("آدرس") }, minLines = 2)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("یادداشت شخصی") }, minLines = 3)
+                Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { imagePicker.launch("image/*") }) {
                     Text(if (photoUri == null) "انتخاب عکس از گالری" else "تغییر عکس انتخاب‌شده")
                 }
@@ -176,7 +245,7 @@ fun ContactEditorDialog(contact: PhoneContact?, onDismiss: () -> Unit, onSave: (
         },
         confirmButton = {
             TextButton(enabled = name.isNotBlank() && parsedNumbers.isNotEmpty(),
-                onClick = { onSave(name.trim(), parsedNumbers, photoUri) }) { Text("ذخیره") }
+                onClick = { onSave(name.trim(), parsedNumbers, photoUri, emails.split('\n').map(String::trim).filter(String::isNotBlank), company, jobTitle, address, note) }) { Text("ذخیره") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
     )
