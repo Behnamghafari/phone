@@ -22,3 +22,7 @@ A modern Android phone app designed to become the device's default dialer.
 ## Build and tests
 
 GitHub Actions runs unit tests, builds the debug APK, and stores it as a workflow artifact. Each development build increments the app version before testing.
+
+## Latest fix
+
+- Version 1.0.6 fixes startup initialization by deferring SharedPreferences reads until the Activity is created.
