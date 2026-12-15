@@ -11,6 +11,10 @@ class PhoneSmokeTest {
     @Test fun normalizesPersianAndArabicDigits() {
         assertEquals("09123456789", PhoneNumberMatcher.normalize("۰۹۱۲٣۴۵۶۷۸۹"))
     }
+    @Test fun normalizesIranianInternationalPrefixes() {
+        assertEquals("09123456789", PhoneNumberMatcher.normalize("+98 912 345 6789"))
+        assertEquals("09123456789", PhoneNumberMatcher.normalize("0098-912-345-6789"))
+    }
     @Test fun matchesContactByLocalizedPhoneDigits() {
         assertTrue(PhoneNumberMatcher.matches("علی", "09123456789", "۰۹۱۲"))
     }
