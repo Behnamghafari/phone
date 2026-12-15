@@ -13,7 +13,13 @@ data class PhoneContact(
     val number: String,
     val numbers: List<String> = listOf(number),
     val photoUri: String? = null,
-    val isFavorite: Boolean = false
+    val isFavorite: Boolean = false,
+    val emails: List<String> = emptyList(),
+    val company: String = "",
+    val jobTitle: String = "",
+    val address: String = "",
+    val note: String = "",
+    val categories: List<String> = emptyList()
 )
 data class RecentCall(
     val id: Long,
@@ -33,7 +39,7 @@ data class PhoneData(
 )
 
 object PhoneDataReader {
-    fun readContacts(resolver: ContentResolver, favoriteIds: Set<Long> = emptySet()): List<PhoneContact> = runCatching {
+    fun readContacts(resolver: ContentResolver, favoriteIds: Set<Long> = emptySet(), categoryMap: Map<Long, Set<String>> = emptyMap()): List<PhoneContact> = runCatching {
         data class ContactParts(val id: Long, val name: String, val number: String, val photo: String?)
         val rows = mutableListOf<ContactParts>()
         val projection = arrayOf(
@@ -51,12 +57,62 @@ object PhoneDataReader {
                 if (number.isNotBlank()) rows += ContactParts(id, name, number, cursor.getString(3))
             }
         }
-        rows.groupBy { it.id }.map { (_, items) ->
+        rows.groupBy { it.id }.map { (id, items) ->
             val first = items.first()
             val numbers = items.map { it.number }.distinctBy { PhoneNumberMatcher.normalize(it) }
-            PhoneContact(first.id, first.name, numbers.first(), numbers, first.photo, favoriteIds.contains(first.id))
+            val details = readContactDetails(resolver, id)
+            PhoneContact(
+                id, first.name, numbers.first(), numbers, first.photo, favoriteIds.contains(id),
+                details.emails, details.company, details.jobTitle, details.address, details.note,
+                categoryMap[id].orEmpty().toList()
+            )
         }
     }.getOrDefault(emptyList())
+
+
+    private data class ContactDetails(
+        val emails: List<String> = emptyList(),
+        val company: String = "",
+        val jobTitle: String = "",
+        val address: String = "",
+        val note: String = ""
+    )
+
+    private fun readContactDetails(resolver: ContentResolver, contactId: Long): ContactDetails {
+        val emails = mutableListOf<String>()
+        var company = ""
+        var jobTitle = ""
+        var address = ""
+        var note = ""
+        val projection = arrayOf(
+            ContactsContract.Data.MIMETYPE,
+            ContactsContract.Data.DATA1,
+            ContactsContract.Data.DATA2
+        )
+        resolver.query(
+            ContactsContract.Data.CONTENT_URI,
+            projection,
+            "${ContactsContract.Data.CONTACT_ID}=?",
+            arrayOf(contactId.toString()),
+            null
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                when (cursor.getString(0)) {
+                    ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE ->
+                        cursor.getString(1)?.takeIf { it.isNotBlank() }?.let(emails::add)
+                    ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE -> {
+                        if (company.isBlank()) company = cursor.getString(1).orEmpty()
+                        if (jobTitle.isBlank()) jobTitle = cursor.getString(2).orEmpty()
+                    }
+                    ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE ->
+                        if (address.isBlank()) address = cursor.getString(1).orEmpty()
+                    ContactsContract.CommonDataKinds.Note.CONTENT_ITEM_TYPE ->
+                        if (note.isBlank()) note = cursor.getString(1).orEmpty()
+                }
+            }
+        }
+        return ContactDetails(emails.distinct(), company, jobTitle, address, note)
+    }
 
     fun readCalls(resolver: ContentResolver): List<RecentCall> = runCatching {
         val result = mutableListOf<RecentCall>()
