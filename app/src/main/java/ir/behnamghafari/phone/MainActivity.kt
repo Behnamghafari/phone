@@ -640,6 +640,39 @@ private fun ContactDetails(
             }
         }
 
+        val profileFields = listOf(
+            "شرکت" to contact.company,
+            "عنوان شغلی" to contact.jobTitle,
+            "ایمیل" to contact.emails.joinToString("، "),
+            "آدرس" to contact.address,
+            "یادداشت شخصی" to contact.note
+        ).filter { it.second.isNotBlank() }
+        if (profileFields.isNotEmpty() || contact.categories.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("اطلاعات بیشتر", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
+                Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        profileFields.forEach { (label, value) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(label, fontSize = 11.sp, color = Color(0xFF8A8A93))
+                                Text(value, fontSize = 14.sp, color = Color(0xFF282830))
+                            }
+                        }
+                        if (contact.categories.isNotEmpty()) {
+                            Text("دسته‌بندی", fontSize = 11.sp, color = Color(0xFF8A8A93))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                contact.categories.forEach { category ->
+                                    Surface(color = Color(0xFFEAF5EF), shape = RoundedCornerShape(30.dp)) {
+                                        Text(category, Modifier.padding(horizontal = 11.dp, vertical = 6.dp), fontSize = 11.sp, color = Color(0xFF176B50))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("تاریخچه ارتباط", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF202027))
