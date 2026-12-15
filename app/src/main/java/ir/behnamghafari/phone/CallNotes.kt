@@ -27,6 +27,22 @@ object CallNotesStore {
     fun writeCallNote(context: Context, callId: Long, note: String) =
         write(context, CALL_NOTES, callId, note)
 
+    fun deleteContactNote(context: Context, contactId: Long) =
+        write(context, CONTACT_NOTES, contactId, "")
+
+    fun mergeContactNotes(context: Context, keepId: Long, mergeId: Long) {
+        val notes = readContactNotes(context)
+        val kept = notes[keepId].orEmpty().trim()
+        val merged = notes[mergeId].orEmpty().trim()
+        val combined = when {
+            kept.isBlank() -> merged
+            merged.isBlank() || kept == merged -> kept
+            else -> "$kept\\n\\n$merged"
+        }
+        writeContactNote(context, keepId, combined)
+        deleteContactNote(context, mergeId)
+    }
+
     private fun read(context: Context, key: String): Map<Long, String> {
         val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null)
             ?: return emptyMap()
