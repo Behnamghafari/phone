@@ -357,6 +357,8 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
     var contactQuery by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(CallFilter.ALL) }
     var expandedGroup by remember { mutableStateOf<String?>(null) }
+    var statsPeriod by remember { mutableStateOf(CallStatsPeriod.TODAY) }
+    var statsNumberFilter by remember { mutableStateOf<CallStatsContact?>(null) }
     var selectedContact by remember { mutableStateOf<PhoneContact?>(null) }
     var showFavoritesOnly by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
@@ -430,8 +432,10 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
             else -> filtered.sortedBy { it.name.lowercase() }
         }
     }
-    val groups = remember(data.calls, filter) {
-        data.calls.filter { filter.type == null || it.type == filter.type }
+    val stats = remember(data.calls, statsPeriod) { calculateCallStatistics(data.calls, statsPeriod) }
+    val groups = remember(data.calls, filter, statsNumberFilter) {
+        data.calls.filter { (filter.type == null || it.type == filter.type) &&
+            (statsNumberFilter == null || PhoneNumberMatcher.normalize(it.number) == statsNumberFilter?.number) }
             .groupBy { PhoneNumberMatcher.normalize(it.number).ifBlank { "unknown-" + it.id } }
             .map { entry -> entry.key to entry.value.sortedByDescending { it.dateMillis } }
             .sortedByDescending { it.second.firstOrNull()?.dateMillis ?: 0L }
@@ -547,7 +551,24 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         TextButton(onClick = { showBlockedNumbers = true }) { Text("مسدودها · ${blockedNumbers.size}", fontSize = 12.sp, color = Color(0xFFD04B4B)) }
                         TextButton(onClick = { showReminders = true }) { Text(if (callReminders.isEmpty()) "یادآوری‌ها" else "یادآوری‌ها · " + callReminders.size, fontSize = 12.sp) }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(5.dp))
+                    CallStatisticsPanel(
+                        stats = stats,
+                        period = statsPeriod,
+                        onPeriodChange = { statsPeriod = it },
+                        onShowAll = { filter = CallFilter.ALL; statsNumberFilter = null; expandedGroup = null },
+                        onShowIncoming = { filter = CallFilter.INCOMING; statsNumberFilter = null; expandedGroup = null },
+                        onShowOutgoing = { filter = CallFilter.OUTGOING; statsNumberFilter = null; expandedGroup = null },
+                        onShowMissed = { filter = CallFilter.MISSED; statsNumberFilter = null; expandedGroup = null },
+                        onSelectNumber = { statsNumberFilter = it; filter = CallFilter.ALL; expandedGroup = null }
+                    )
+                    statsNumberFilter?.let { selected ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("فیلتر مخاطب: ${selected.name}", Modifier.weight(1f), fontSize = 11.sp, color = Color(0xFF176B50), maxLines = 1)
+                            TextButton(onClick = { statsNumberFilter = null }) { Text("حذف فیلتر", fontSize = 10.sp) }
+                        }
+                    }
+                    Spacer(Modifier.height(5.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         CallFilter.entries.forEach { item ->
                             FilterChip(selected = filter == item, onClick = { filter = item; expandedGroup = null },
