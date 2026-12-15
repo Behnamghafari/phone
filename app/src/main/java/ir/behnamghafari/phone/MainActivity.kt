@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); refreshPhoneData() }
+    override fun onResume() { super.onResume(); refreshPhoneData(); callReminders = CallReminderStore.read(this) }
 
     private fun dialNumber(number: String) {
         if (number.isNotBlank()) {
