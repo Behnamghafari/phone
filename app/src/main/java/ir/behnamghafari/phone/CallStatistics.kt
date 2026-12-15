@@ -50,7 +50,9 @@ fun callStatsStartMillis(period: CallStatsPeriod, nowMillis: Long = System.curre
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-            add(Calendar.DAY_OF_YEAR, -(get(Calendar.DAY_OF_WEEK) % 7))
+            val firstDay = firstDayOfWeek
+            val daysSinceWeekStart = (get(Calendar.DAY_OF_WEEK) - firstDay + 7) % 7
+            add(Calendar.DAY_OF_YEAR, -daysSinceWeekStart)
             timeInMillis
         }
         CallStatsPeriod.MONTH -> Calendar.getInstance().run {
