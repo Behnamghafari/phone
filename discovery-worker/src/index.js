@@ -1,7 +1,7 @@
 function decodeHtml(value) {
   return value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ");
 }
-function stripTags(value) { return decodeHtml(value.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim()); }
+function stripTags(value) { return decodeHtml(value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()); }
 function decodeRedirect(href) {
   try {
     const url = new URL(decodeHtml(href), "https://html.duckduckgo.com");
@@ -40,14 +40,14 @@ export default {
         return new Response(JSON.stringify({ error: "محدودیت موقت موتور جست‌وجو فعال شده؛ کمی بعد دوباره تلاش کن." }), { status: 429, headers });
       const results = [];
       const blocks = html.split(/<div[^>]+class="[^"]*result[^"]*results_links[^"]*"[^>]*>/i).slice(1);
-      const phonePattern = /(?:\\+?98|0098|0)?9[0-9۰-۹٠-٩]{9}|(?:\\+?98|0098|0)?[1-8][0-9۰-۹٠-٩]{8,10}/g;
-      const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi;
+      const phonePattern = /(?:\+?98|0098|0)?9[0-9۰-۹٠-٩]{9}|(?:\+?98|0098|0)?[1-8][0-9۰-۹٠-٩]{8,10}/g;
+      const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
       for (const block of blocks.slice(0, 12)) {
-        const linkMatch = block.match(/<a[^>]+class="[^"]*result__a[^"]*"[^>]+href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/i);
+        const linkMatch = block.match(/<a[^>]+class="[^"]*result__a[^"]*"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
         if (!linkMatch) continue;
         const url = decodeRedirect(linkMatch[1]);
-        if (!/^https?:\\/\\//i.test(url)) continue;
-        const snippetMatch = block.match(/<a[^>]+class="[^"]*result__snippet[^"]*"[^>]*>([\\s\\S]*?)<\\/a>|<td[^>]+class="[^"]*result__snippet[^"]*"[^>]*>([\\s\\S]*?)<\\/td>/i);
+        if (!/^https?:\/\//i.test(url)) continue;
+        const snippetMatch = block.match(/<a[^>]+class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/a>|<td[^>]+class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/td>/i);
         const title = stripTags(linkMatch[2]).slice(0, 240);
         const description = stripTags(snippetMatch?.[1] || snippetMatch?.[2] || "").slice(0, 900);
         const searchable = title + " " + description;
