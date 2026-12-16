@@ -673,7 +673,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class PhoneTab { KEYPAD, RECENTS, CONTACTS }
+private enum class PhoneTab { KEYPAD, RECENTS, CONTACTS, DISCOVERY }
 private enum class CallFilter(val title: String, val type: Int?) {
     ALL("همه", null),
     MISSED("از دست‌رفته", android.provider.CallLog.Calls.MISSED_TYPE),
@@ -805,6 +805,9 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                 NavigationBarItem(tab == PhoneTab.CONTACTS || selectedContact != null,
                     { tab = PhoneTab.CONTACTS; selectedContact = null; selectedCall = null },
                     icon = { Icon(Icons.Default.Contacts, null) }, label = { Text(uiText("مخاطبین")) }, colors = navColors)
+                NavigationBarItem(tab == PhoneTab.DISCOVERY && selectedContact == null && selectedCall == null,
+                    { tab = PhoneTab.DISCOVERY; selectedContact = null; selectedCall = null },
+                    icon = { Icon(Icons.Default.Search, null) }, label = { Text(uiText("کشف هوشمند")) }, colors = navColors)
             }
         }
     ) { padding ->
@@ -825,13 +828,13 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     )
                     if (selectedContact == null && selectedCall == null) {
                         Text(
-                            if (tab == PhoneTab.KEYPAD) uiText("تماس سریع و آسان") else if (tab == PhoneTab.RECENTS) uiText("تماس‌های اخیر") else uiText("دفترچه تلفن"),
+                            if (tab == PhoneTab.KEYPAD) uiText("تماس سریع و آسان") else if (tab == PhoneTab.RECENTS) uiText("تماس‌های اخیر") else if (tab == PhoneTab.DISCOVERY) uiText("جست‌وجوی افراد و کسب‌وکارها") else uiText("دفترچه تلفن"),
                             fontSize = 11.sp,
                             color = Color(0xFF9CA5B1)
                         )
                     }
                 }
-                if (tab != PhoneTab.CONTACTS || selectedContact != null || selectedCall != null) {
+                if (tab != PhoneTab.DISCOVERY && (tab != PhoneTab.CONTACTS || selectedContact != null || selectedCall != null)) {
                     Surface(shape = CircleShape, color = Color(0xFF262C33), onClick = {
                         when {
                             selectedCall != null -> selectedCall = null
@@ -1134,6 +1137,11 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                 }
                             }
                         }
+                    }
+                }
+                PhoneTab.DISCOVERY -> {
+                    PhoneDiscoveryScreen { name, numbers, emails, company, jobTitle, sourceUrl ->
+                        onSaveContact(null, name, numbers, null, emails, company, jobTitle, "", "منبع عمومی: " + sourceUrl, listOf("کشف هوشمند"))
                     }
                 }
                 PhoneTab.CONTACTS -> {
