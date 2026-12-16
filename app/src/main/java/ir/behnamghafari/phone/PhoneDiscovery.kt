@@ -33,10 +33,10 @@ internal data class DiscoveryResult(val title: String, val description: String, 
 private fun JSONArray?.asStrings(): List<String> = if (this == null) emptyList() else (0 until length()).map { optString(it) }.filter(String::isNotBlank).distinct()
 
 internal object PhoneDiscoveryClient {
-    fun search(endpoint: String, query: String, kind: String): List<DiscoveryResult> {
+    fun search(endpoint: String, accessToken: String, query: String, kind: String): List<DiscoveryResult> {
         val connection = (URL(endpoint.trimEnd('/') + "/search").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; connectTimeout = 12000; readTimeout = 18000; doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")\n            setRequestProperty("Authorization", "Bearer " + accessToken)
         }
         try {
             connection.outputStream.use { it.write(JSONObject().put("query", query).put("kind", kind).toString().toByteArray(Charsets.UTF_8)) }
@@ -75,7 +75,7 @@ internal object BusinessDirectoryStore {
 internal fun PhoneDiscoveryScreen(onSavePerson: (String, List<String>, List<String>, String, String, String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("phone_discovery", Context.MODE_PRIVATE) }
-    var endpoint by remember { mutableStateOf(prefs.getString("endpoint", "").orEmpty()) }
+    var endpoint by remember { mutableStateOf(prefs.getString("endpoint", "").orEmpty()) }\n    var accessToken by remember { mutableStateOf(prefs.getString("access_token", "").orEmpty()) }\n    var accessTokenDraft by remember { mutableStateOf(accessToken) }
     var endpointDraft by remember { mutableStateOf(endpoint) }
     var showSettings by remember { mutableStateOf(endpoint.isBlank()) }
     var query by remember { mutableStateOf("") }
@@ -94,7 +94,7 @@ internal fun PhoneDiscoveryScreen(onSavePerson: (String, List<String>, List<Stri
                         Text("کشف هوشمند", color = Color(0xFFE4E8EE), fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("جست‌وجوی افراد و کسب‌وکارها در منابع عمومی وب", color = Color(0xFF9CA5B1), fontSize = 11.sp)
                     }
-                    TextButton(onClick = { endpointDraft = endpoint; showSettings = true }) { Text("تنظیم سرویس") }
+                    TextButton(onClick = { endpointDraft = endpoint; accessTokenDraft = accessToken; showSettings = true }) { Text("تنظیم سرویس") }
                 }
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     SegmentedButton(kind == "people", { kind = "people" }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("افراد") }
@@ -107,7 +107,7 @@ internal fun PhoneDiscoveryScreen(onSavePerson: (String, List<String>, List<Stri
                     loading = true; error = null; results = emptyList()
                     scope.launch {
                         try {
-                            results = withContext(Dispatchers.IO) { PhoneDiscoveryClient.search(endpoint, query.trim(), kind) }
+                            results = withContext(Dispatchers.IO) { PhoneDiscoveryClient.search(endpoint, accessToken, query.trim(), kind) }
                             if (results.isEmpty()) error = "نتیجه‌ای از صفحات عمومی وب پیدا نشد."
                         } catch (t: Throwable) { error = t.message ?: "ارتباط با سرویس برقرار نشد." }
                         finally { loading = false }
@@ -168,13 +168,13 @@ internal fun PhoneDiscoveryScreen(onSavePerson: (String, List<String>, List<Stri
         title = { Text("اتصال سرویس جست‌وجو") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("نشانی HTTPS سرویس واسط را وارد کن. کلید API فقط روی سرور نگهداری می‌شود.", fontSize = 12.sp)
-                OutlinedTextField(endpointDraft, { endpointDraft = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("https://your-worker.example.workers.dev") })
+                Text("نشانی HTTPS سرویس و رمز دسترسی اپ را وارد کن. کلید Brave فقط روی سرور نگهداری می‌شود.", fontSize = 12.sp)
+                OutlinedTextField(endpointDraft, { endpointDraft = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("https://your-worker.example.workers.dev") })\n                OutlinedTextField(accessTokenDraft, { accessTokenDraft = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("رمز دسترسی اپ") }, label = { Text("رمز دسترسی") })
             }
         },
         confirmButton = { TextButton(onClick = {
             val value = endpointDraft.trim().trimEnd('/')
-            if (value.startsWith("https://")) { endpoint = value; prefs.edit().putString("endpoint", value).apply(); showSettings = false; error = null }
+            if (value.startsWith("https://")) { endpoint = value; accessToken = accessTokenDraft.trim(); prefs.edit().putString("endpoint", value).putString("access_token", accessToken).apply(); showSettings = false; error = null }
             else error = "نشانی باید با https:// شروع شود."
         }) { Text("ذخیره") } },
         dismissButton = { TextButton(onClick = { showSettings = false }) { Text("انصراف") } }
