@@ -23,32 +23,18 @@ A modern Android phone app designed to become the device's default dialer.
 
 GitHub Actions runs unit tests, builds the debug APK, and stores it as a workflow artifact. Each development build increments the app version before testing.
 
-## Latest fix
+## Smart Discovery — free search
 
-- Version 1.0.6 fixes startup initialization by deferring SharedPreferences reads until the Activity is created.
+The **کشف هوشمند** screen searches public web results for people or businesses. It uses DuckDuckGo's public HTML search page through a small Cloudflare Worker. No paid search API, API key, or subscription is used.
 
-
-## Language and number formatting
-
-- The interface follows the device language: Persian uses right-to-left layout; other supported system languages use left-to-right layout with English labels.
-- Phone numbers and numeric keypad digits are always displayed with Latin digits (0–9).
-- The in-call screen follows the same language and layout direction.
-
-
-## Smart Discovery service
-
-The Android app's **کشف هوشمند** page uses a small Cloudflare Worker as a secure proxy to Brave Search. The Brave API key must never be placed in the APK or in this repository.
-
-1. Create a Brave Search API key from https://api-dashboard.search.brave.com/ and review its current pricing and terms.
-2. Install Wrangler and authenticate with your Cloudflare account:
+1. Create a Cloudflare account and install Wrangler:
    `npm install --global wrangler`
+2. Authenticate:
    `wrangler login`
-3. From `discovery-worker/`, configure both server-side secrets:
-   `wrangler secret put BRAVE_API_KEY`
-   `wrangler secret put APP_ACCESS_TOKEN`
-   Use a long random value for `APP_ACCESS_TOKEN` (for example, generate one with `openssl rand -hex 32`). Keep that value private.
-4. Deploy the Worker:
+3. From `discovery-worker/`, deploy:
    `wrangler deploy`
-5. In the app, open **کشف هوشمند → تنظیم سرویس**, enter the deployed Worker HTTPS URL and the same app access token.
+4. In the app, open **کشف هوشمند → تنظیم سرویس** and enter the deployed Worker HTTPS URL.
 
-The Worker searches public web pages with Iran/Persian targeting. It only extracts phone numbers and emails present in returned public titles/snippets; it does not verify ownership or guarantee that a number belongs to the searched person/business. Users must open and review the cited source before relying on a number. The feature is manual and does not run on incoming calls.
+The Worker does not require secrets. Cloudflare Workers has a free usage allowance; usage beyond that allowance is not part of this design and must not be enabled with paid billing. DuckDuckGo's HTML page is not an official structured search API, so automated access can be rate-limited or temporarily blocked. Search availability is best-effort, not guaranteed.
+
+Only phone numbers and emails visible in public result titles/snippets are extracted. A result is not proof that a number belongs to the searched person or company. Always open the source and verify it before saving or calling. The feature is manual and never runs automatically on incoming calls.
