@@ -11,7 +11,33 @@ class PhoneSmokeTest {
     @Test fun normalizesPersianAndArabicDigits() {
         assertEquals("09123456789", PhoneNumberMatcher.normalize("۰۹۱۲٣۴۵۶۷۸۹"))
     }
+    @Test fun normalizesIranianInternationalPrefixes() {
+        assertEquals("09123456789", PhoneNumberMatcher.normalize("+98 912 345 6789"))
+        assertEquals("09123456789", PhoneNumberMatcher.normalize("0098-912-345-6789"))
+    }
     @Test fun matchesContactByLocalizedPhoneDigits() {
         assertTrue(PhoneNumberMatcher.matches("علی", "09123456789", "۰۹۱۲"))
     }
+    @Test fun searchesContactsByNameWithoutCaseSensitivity() {
+        val contact = PhoneContact(id = 1, name = "Alice Smith", number = "09123456789")
+        assertTrue(ContactSearch.matches(contact, "alice"))
+        assertTrue(ContactSearch.matches(contact, "SMITH"))
+    }
+
+    @Test fun searchesContactsAcrossLocalizedPhoneDigits() {
+        val contact = PhoneContact(id = 2, name = "علی رضایی", number = "09123456789")
+        assertTrue(ContactSearch.matches(contact, "۰۹۱۲"))
+        assertTrue(ContactSearch.matches(contact, "+98 912"))
+    }
+
+    @Test fun allSearchTermsMustMatchAcrossContactFields() {
+        val contact = PhoneContact(
+            id = 3, name = "علی رضایی", number = "09123456789",
+            company = "OpenAI", emails = listOf("ali@example.com")
+        )
+        assertTrue(ContactSearch.matches(contact, "علی OpenAI"))
+        assertTrue(ContactSearch.matches(contact, "رضایی example"))
+        assertEquals(false, ContactSearch.matches(contact, "علی Microsoft"))
+    }
+
 }

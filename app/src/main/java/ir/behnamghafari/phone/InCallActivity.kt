@@ -1,8 +1,12 @@
 package ir.behnamghafari.phone
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -11,6 +15,8 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.VolumeUp
@@ -18,6 +24,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -34,13 +44,16 @@ private val callRed = Color(0xFFE34D59)
 class InCallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        useEnglishUi = resources.configuration.locales[0].language.lowercase() != "fa"
         if (android.os.Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
         }
         setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides if (useEnglishUi) LayoutDirection.Ltr else LayoutDirection.Rtl) {
             MaterialTheme(colorScheme = darkColorScheme(primary = callGreen, background = callBg, surface = Color(0xFF1D2A34))) {
                 InCallScreen(onClose = { finish() })
+            }
             }
         }
     }
@@ -49,6 +62,10 @@ class InCallActivity : ComponentActivity() {
 @Composable
 private fun InCallScreen(onClose: () -> Unit) {
     val state = InCallController.uiState
+    val context = LocalContext.current
+    val recordingPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) CallRecordingManager.start(context, state.number, state.displayName)
+    }
     var seconds by remember(state.connectedAt) { mutableIntStateOf(0) }
     var showKeypad by remember { mutableStateOf(false) }
     LaunchedEffect(state.connectedAt, state.ended) {
@@ -58,14 +75,14 @@ private fun InCallScreen(onClose: () -> Unit) {
         }
     }
     val callStatus = when (state.state) {
-        android.telecom.Call.STATE_RINGING -> "تماس ورودی"
-        android.telecom.Call.STATE_DIALING, android.telecom.Call.STATE_CONNECTING -> "در حال تماس…"
-        android.telecom.Call.STATE_ACTIVE -> "در حال مکالمه"
-        android.telecom.Call.STATE_HOLDING -> "در انتظار"
-        android.telecom.Call.STATE_DISCONNECTED -> "تماس پایان یافت"
-        else -> if (state.ended) "تماس پایان یافت" else "در حال اتصال…"
+        android.telecom.Call.STATE_RINGING -> uiText("تماس ورودی")
+        android.telecom.Call.STATE_DIALING, android.telecom.Call.STATE_CONNECTING -> uiText("در حال تماس…")
+        android.telecom.Call.STATE_ACTIVE -> uiText("در حال مکالمه")
+        android.telecom.Call.STATE_HOLDING -> uiText("در انتظار")
+        android.telecom.Call.STATE_DISCONNECTED -> uiText("تماس پایان یافت")
+        else -> if (state.ended) uiText("تماس پایان یافت") else uiText("در حال اتصال…")
     }
-    val display = state.displayName.ifBlank { state.number.ifBlank { "شماره ناشناس" } }
+    val display = state.displayName.ifBlank { state.number.toEnglishDigits().ifBlank { uiText("شماره ناشناس") } }
 
     Column(
         Modifier.fillMaxSize().background(callBg).padding(horizontal = 24.dp, vertical = 26.dp),
@@ -73,24 +90,39 @@ private fun InCallScreen(onClose: () -> Unit) {
     ) {
         Spacer(Modifier.height(20.dp))
         Box(Modifier.size(88.dp).background(callSurface, CircleShape), contentAlignment = Alignment.Center) {
-            Text(display.firstOrNull()?.toString() ?: "؟", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Light)
+            Text(display.firstOrNull()?.toString() ?: uiText("؟"), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Light)
         }
         Spacer(Modifier.height(16.dp))
         Text(display, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         if (state.displayName.isNotBlank() && state.number.isNotBlank()) {
             Spacer(Modifier.height(5.dp))
-            Text(state.number, color = Color(0xFFB5C2CA), fontSize = 15.sp)
+            Text(state.number.toEnglishDigits(), color = Color(0xFFB5C2CA), fontSize = 15.sp)
         }
         Spacer(Modifier.height(12.dp))
-        Text(if (state.ended) " " else if (state.connectedAt > 0L) String.format("%02d:%02d", seconds / 60, seconds % 60) else callStatus,
-            color = Color(0xFFB5C2CA), fontSize = 15.sp)
+        if (state.isSpam && state.state == android.telecom.Call.STATE_RINGING) {
+            Spacer(Modifier.height(10.dp))
+            Surface(color = Color(0xFF6D252B), shape = MaterialTheme.shapes.medium) {
+                Text(uiText("⚠ این شماره در فهرست تماس‌های مزاحم شماست"), Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Text(
+            if (state.ended) uiText("تماس پایان یافت")
+            else if (state.connectedAt > 0L) String.format(java.util.Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
+            else callStatus,
+            color = Color(0xFFB5C2CA), fontSize = 15.sp
+        )
 
         if (state.otherCalls.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
-            Text("تماس‌های دیگر", color = Color(0xFFB5C2CA), fontSize = 12.sp)
+            Text(uiText("تماس‌های دیگر"), color = Color(0xFFB5C2CA), fontSize = 12.sp)
             state.otherCalls.forEach { other ->
                 TextButton(onClick = { InCallController.selectCall(other.key) }) {
-                    Text("↔  ${other.displayName.ifBlank { other.number.ifBlank { "تماس دیگر" } }}  ·  ${if (other.state == android.telecom.Call.STATE_HOLDING) "در انتظار" else "فعال"}",
+                    val otherStatus = when (other.state) {
+                        android.telecom.Call.STATE_RINGING -> uiText("تماس ورودی")
+                        android.telecom.Call.STATE_HOLDING -> uiText("در انتظار")
+                        else -> uiText("فعال")
+                    }
+                    Text("↔  ${other.displayName.ifBlank { other.number.toEnglishDigits().ifBlank { uiText("تماس دیگر") } }}  ·  $otherStatus",
                         color = Color.White)
                 }
             }
@@ -99,31 +131,55 @@ private fun InCallScreen(onClose: () -> Unit) {
         Spacer(Modifier.weight(1f))
         if (state.state == android.telecom.Call.STATE_RINGING && !state.ended) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                CallAction("پاسخ", callGreen, Icons.Default.Call, InCallController::answer)
-                CallAction("رد کردن", callRed, Icons.Default.CallEnd, InCallController::reject)
+                CallAction(uiText("پاسخ"), callGreen, Icons.Default.Call, InCallController::answer)
+                CallAction(uiText("رد کردن"), callRed, Icons.Default.CallEnd, InCallController::reject)
             }
         } else if (!state.ended && state.state != android.telecom.Call.STATE_DISCONNECTED) {
+            if (state.state == android.telecom.Call.STATE_ACTIVE || state.state == android.telecom.Call.STATE_HOLDING) {
+                FilledTonalButton(
+                    onClick = {
+                        if (CallRecordingManager.isRecording) CallRecordingManager.stop(context)
+                        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            CallRecordingManager.start(context, state.number, state.displayName)
+                        } else recordingPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    },
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = if (CallRecordingManager.isRecording) Color(0xFF5A252B) else callSurface,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(if (CallRecordingManager.isRecording) Icons.Default.Stop else Icons.Default.FiberManualRecord, null, tint = Color(0xFFFF7777))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (CallRecordingManager.isRecording) uiText("توقف ضبط") else uiText("ضبط تماس"))
+                }
+                Text(uiText("فقط صدای میکروفون ضبط می‌شود؛ صدای طرف مقابل تضمین‌شده نیست. بلندگو ممکن است کمک کند."),
+                    color = Color(0xFFB5C2CA), fontSize = 10.sp, textAlign = TextAlign.Center)
+                if (CallRecordingManager.errorMessage.isNotBlank()) {
+                    Text(CallRecordingManager.errorMessage, color = callRed, fontSize = 11.sp, textAlign = TextAlign.Center)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             if (showKeypad) {
                 InCallKeypad(onDigit = InCallController::playDtmf)
                 Spacer(Modifier.height(12.dp))
                 TextButton(onClick = { showKeypad = false; InCallController.stopDtmf() }) {
-                    Text("بستن صفحه‌کلید", color = Color.White)
+                    Text(uiText("بستن صفحه‌کلید"), color = Color.White)
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    ToggleAction("بی‌صدا", state.isMuted, Icons.Default.MicOff, Icons.Default.Mic, InCallController::toggleMute)
-                    ToggleAction("بلندگو", state.audioRoute == android.telecom.CallAudioState.ROUTE_SPEAKER,
+                    ToggleAction(uiText("بی‌صدا"), state.isMuted, Icons.Default.MicOff, Icons.Default.Mic, InCallController::toggleMute)
+                    ToggleAction(uiText("بلندگو"), state.audioRoute == android.telecom.CallAudioState.ROUTE_SPEAKER,
                         Icons.Default.VolumeUp, Icons.Default.VolumeUp, InCallController::toggleSpeaker)
-                    ToggleAction("صفحه‌کلید", false, Icons.Default.Call, Icons.Default.Call) { showKeypad = true }
-                    ToggleAction("انتظار", state.state == android.telecom.Call.STATE_HOLDING,
+                    ToggleAction(uiText("صفحه‌کلید"), false, Icons.Default.Call, Icons.Default.Call, action = { showKeypad = true })
+                    ToggleAction(uiText("انتظار"), state.state == android.telecom.Call.STATE_HOLDING,
                         Icons.Default.PlayArrow, Icons.Default.Pause, InCallController::toggleHold, enabled = state.canHold)
                 }
             }
             Spacer(Modifier.height(26.dp))
-            CallAction("پایان تماس", callRed, Icons.Default.CallEnd, InCallController::hangUp)
+            CallAction(uiText("پایان تماس"), callRed, Icons.Default.CallEnd, InCallController::hangUp)
         } else {
             Button(onClick = onClose, colors = ButtonDefaults.buttonColors(containerColor = callSurface)) {
-                Text("بازگشت")
+                Text(uiText("بازگشت"))
             }
         }
         Spacer(Modifier.height(24.dp))
