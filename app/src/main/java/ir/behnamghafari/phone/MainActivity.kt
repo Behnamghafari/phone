@@ -915,6 +915,11 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     onDelete = { deleteConfirmation = currentContact }
                 )
             } else when (tab) {
+                PhoneTab.DISCOVERY -> {
+                    PhoneDiscoveryScreen { name, numbers, emails, company, jobTitle, sourceUrl ->
+                        onSaveContact(null, name, numbers, null, emails, company, jobTitle, "", "منبع عمومی: " + sourceUrl, listOf("کشف هوشمند"))
+                    }
+                }
                 PhoneTab.KEYPAD -> BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                     val panelHeight = (maxHeight * 0.60f).coerceIn(360.dp, 500.dp)
                     val suggestions = if (number.isBlank()) frequent else matches
