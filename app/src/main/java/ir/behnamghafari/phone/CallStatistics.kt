@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.icu.util.PersianCalendar
 import java.util.Calendar
 
 enum class CallStatsPeriod(val label: String) {
@@ -46,18 +47,17 @@ fun callStatsStartMillis(period: CallStatsPeriod, nowMillis: Long = System.curre
             set(Calendar.MILLISECOND, 0)
             timeInMillis
         }
-        CallStatsPeriod.WEEK -> Calendar.getInstance().run {
+        CallStatsPeriod.WEEK -> PersianCalendar().run {
             timeInMillis = nowMillis
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-            val firstDay = firstDayOfWeek
-            val daysSinceWeekStart = (get(Calendar.DAY_OF_WEEK) - firstDay + 7) % 7
+            val daysSinceWeekStart = (get(Calendar.DAY_OF_WEEK) - firstDayOfWeek + 7) % 7
             add(Calendar.DAY_OF_YEAR, -daysSinceWeekStart)
             timeInMillis
         }
-        CallStatsPeriod.MONTH -> Calendar.getInstance().run {
+        CallStatsPeriod.MONTH -> PersianCalendar().run {
             timeInMillis = nowMillis
             set(Calendar.DAY_OF_MONTH, 1)
             set(Calendar.HOUR_OF_DAY, 0)

@@ -30,7 +30,7 @@ fun jalaliDateInputFor(timestampMillis: Long): String {
 }
 
 fun parseJalaliDateTime(dateInput: String, hour: Int, minute: Int): Long? {
-    val normalized = PhoneNumberMatcher.normalize(dateInput)
+    val normalized = dateInput.map { ch -> when (ch) { in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar(); in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar(); else -> ch } }.joinToString("").trim()
     val parts = normalized.split('/')
     if (parts.size != 3) return null
     val year = parts[0].toIntOrNull() ?: return null
