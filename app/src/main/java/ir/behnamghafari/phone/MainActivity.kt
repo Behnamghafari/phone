@@ -345,6 +345,10 @@ internal fun String.toEnglishDigits(): String = buildString {
 class MainActivity : ComponentActivity() {
     var phoneData by mutableStateOf(PhoneData())
     private var phoneDataRefreshJob: Job? = null
+    private var lastPhoneDataRefreshAt: Long = 0L
+    private companion object {
+        const val PHONE_DATA_REFRESH_INTERVAL_MS = 30_000L
+    }
     private var favoriteIds: Set<Long> = emptySet()
         private set
     private var contactCategories: Map<Long, Set<String>> = emptyMap()
@@ -415,7 +419,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); refreshPhoneData(); callReminders = CallReminderStore.read(this); loadNotes(); refreshBlockingState() }
+    override fun onResume() {
+        super.onResume()
+        // Returning from an external messenger should not immediately re-read the entire
+        // contacts and call-log databases. Permission changes still refresh explicitly.
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastPhoneDataRefreshAt >= PHONE_DATA_REFRESH_INTERVAL_MS) {
+            refreshPhoneData()
+            callReminders = CallReminderStore.read(this)
+        }
+    }
 
     private fun loadNotes() {
         privateContactNotes = CallNotesStore.readContactNotes(this)
@@ -702,6 +715,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshPhoneData() {
+        lastPhoneDataRefreshAt = android.os.SystemClock.elapsedRealtime()
         spamNumbers = SpamNumberStore.read(this)
         refreshBlockingState()
         loadNotes()

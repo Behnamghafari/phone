@@ -26,6 +26,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +53,15 @@ internal fun MessengerHubScreen(
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<MessengerApp?>(null) }
     var selectedContact by remember { mutableStateOf<PhoneContact?>(null) }
+    val installedByApp = remember(context) {
+        MessengerApp.entries.associateWith { app -> app.isInstalled(context) }
+    }
+    fun closeConversationForm() {
+        selected = null
+        selectedContact = null
+        query = ""
+    }
+    BackHandler(enabled = selected != null) { closeConversationForm() }
     val filtered = remember(contacts, query) {
         if (query.isBlank()) emptyList() else contacts.filter { contact ->
             contact.name.contains(query.trim(), ignoreCase = true) ||
@@ -72,7 +83,7 @@ internal fun MessengerHubScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(MessengerApp.entries.toList(), key = { it.name }) { app ->
-                val installed = app.isInstalled(context)
+                val installed = installedByApp[app] == true
                 val icon = remember(app, installed) {
                     if (installed) runCatching {
                         drawableToBitmap(context.packageManager.getApplicationIcon(app.packageName))
@@ -115,7 +126,9 @@ internal fun MessengerHubScreen(
                         Text("گفت‌وگوی جدید در ${app.title}", color = Color(0xFFE4E8EE),
                             fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.weight(1f))
-                        Text("تغییر", color = Color(0xFF9FC7FF), fontSize = 11.sp)
+                        TextButton(onClick = { closeConversationForm() }) {
+                            Text("بستن", color = Color(0xFF9FC7FF), fontSize = 11.sp)
+                        }
                     }
                     OutlinedTextField(
                         value = query,
@@ -144,14 +157,14 @@ internal fun MessengerHubScreen(
                     }
                     Button(
                         onClick = { onOpenMessenger(query.trim(), app) },
-                        enabled = query.isNotBlank() && app.isInstalled(context),
+                        enabled = query.isNotBlank() && installedByApp[app] == true,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF287A68))
                     ) {
                         Text("بازکردن گفت‌وگوی مخاطب", fontWeight = FontWeight.SemiBold)
                     }
                     Text(
-                        if (!app.isInstalled(context)) "این پیام‌رسان روی گوشی نصب نیست."
+                        if (installedByApp[app] != true) "این پیام‌رسان روی گوشی نصب نیست."
                         else "اگر این پیام‌رسان لینک مستقیم چت را پشتیبانی کند، مستقیماً وارد گفت‌وگو می‌شوی.",
                         color = Color(0xFF9CA5B1), fontSize = 10.sp, lineHeight = 16.sp
                     )
