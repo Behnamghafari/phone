@@ -11,7 +11,7 @@ A Persian-first Android companion for recent calls and contact management.
 - Installed messaging apps are detected through Android package visibility; unavailable apps are shown as not installed.
 - WhatsApp and Telegram use their phone-based conversation links when the recipient can be resolved by those services.
 - Eitaa, Bale, Rubika, and Soroush Plus open username-based profile/chat links when a username is available. If only a phone number is known, the app asks for that person's messenger username and saves it locally for future direct access.
-- The Messenger tab searches the phone's local contacts by name or number and can open a supplied public username link. It does not claim to search private messenger directories where no supported public interface exists.
+- The Messenger tab is an in-app conversation launcher: selecting a messenger only selects it and never launches the external app. Users enter a phone number or username, optionally choose a local contact, then explicitly start the conversation. Only verified direct-chat deep links are launched; unsupported integrations show a clear limitation instead of copying the identifier to the clipboard or opening the messenger home screen.
 - No message is sent automatically.
 
 ## Android
