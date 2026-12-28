@@ -388,11 +388,6 @@ class MainActivity : ComponentActivity() {
         pendingWriteAction = null
     }
     private val screeningRoleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refreshBlockingState() }
-    private val dialerRoleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        requestPhonePermissions()
-        refreshPhoneData()
-    }
-
     private fun exportBackup(password: String) {
         pendingBackupPassword?.fill(Char.MIN_VALUE)
         pendingBackupPassword = password.toCharArray()
@@ -409,13 +404,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val systemLanguage = resources.configuration.locales[0].language.lowercase()
         useEnglishUi = systemLanguage != "fa"
-        requestDefaultDialerRole()
         refreshPhoneData()
         callReminders = CallReminderStore.read(this)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides if (useEnglishUi) LayoutDirection.Ltr else LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF9FC7FF), onPrimary = Color(0xFF14202D), secondary = Color(0xFF9FC7FF), background = Color(0xFF1D2228), onBackground = Color(0xFFE4E8EE), surface = Color(0xFF262C33), onSurface = Color(0xFFE4E8EE), surfaceVariant = Color(0xFF303740), onSurfaceVariant = Color(0xFFB7BEC8))) {
-                    PhoneHome(phoneData, spamNumbers, blockedNumbers, screeningRoleHeld, callReminders, privateContactNotes, callNotes, ::exportBackup, ::importBackup, ::toggleSpamNumber, ::toggleBlockedNumber, ::addBlockedNumber, ::removeBlockedNumber, ::requestCallScreeningRole, ::scheduleCallReminder, ::cancelCallReminder, ::savePrivateContactNote, ::saveCallNote, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openWhatsApp, ::openTelegram, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
+                    PhoneHome(phoneData, spamNumbers, blockedNumbers, screeningRoleHeld, callReminders, privateContactNotes, callNotes, ::exportBackup, ::importBackup, ::toggleSpamNumber, ::toggleBlockedNumber, ::addBlockedNumber, ::removeBlockedNumber, ::requestCallScreeningRole, ::scheduleCallReminder, ::cancelCallReminder, ::savePrivateContactNote, ::saveCallNote, ::refreshPhoneData, ::requestPhonePermissions, ::dialNumber, ::sendSms, ::openMessenger, ::toggleFavorite, ::saveContact, ::deleteContact, ::mergeContacts)
                 }
             }
         }
@@ -440,11 +434,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun dialNumber(number: String) {
-        if (number.isNotBlank()) {
-            val uri = Uri.fromParts("tel", number, null)
-            val allowed = ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
-            startActivity(Intent(if (allowed) Intent.ACTION_CALL else Intent.ACTION_DIAL, uri))
-        }
+        if (number.isNotBlank()) startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
     }
 
     private fun sendSms(number: String) {
@@ -458,24 +448,32 @@ class MainActivity : ComponentActivity() {
             else -> digits
         }
     }
-    private fun openWhatsApp(number: String) {
-        val digits = internationalNumber(number)
-        if (digits.isNotBlank()) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits")))
-    }
-    private fun openTelegram(number: String) {
-        val digits = internationalNumber(number)
-        if (digits.isBlank()) return
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?phone=$digits")))
-        } catch (_: android.content.ActivityNotFoundException) {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/+$digits")))
+    private fun openMessenger(number: String, messenger: MessengerApp) {
+        if (number.isBlank()) return
+        val installed = runCatching { packageManager.getPackageInfo(messenger.packageName, 0) }.isSuccess
+        if (!installed) {
+            Toast.makeText(this, "${messenger.title}: این برنامه نصب نیست", Toast.LENGTH_SHORT).show()
+            return
         }
+        val digits = internationalNumber(number)
+        val directUri = when (messenger) {
+            MessengerApp.WHATSAPP -> "https://wa.me/$digits"
+            MessengerApp.TELEGRAM -> "tg://resolve?phone=$digits"
+            else -> null
+        }
+        val directIntent = directUri?.let { Intent(Intent.ACTION_VIEW, Uri.parse(it)).setPackage(messenger.packageName) }
+        if (directIntent != null && directIntent.resolveActivity(packageManager) != null) {
+            startActivity(directIntent)
+            return
+        }
+        val launchIntent = packageManager.getLaunchIntentForPackage(messenger.packageName)
+        if (launchIntent != null) startActivity(launchIntent)
+        else Toast.makeText(this, "${messenger.title}: این برنامه نصب نیست", Toast.LENGTH_SHORT).show()
     }
     private fun requestPhonePermissions() {
         val needed = buildList {
             if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.READ_CONTACTS)
             if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.READ_CALL_LOG)
-            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.CALL_PHONE)
         }
         if (needed.isNotEmpty()) permissionsLauncher.launch(needed.toTypedArray())
     }
@@ -657,20 +655,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requestDefaultDialerRole() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val manager = getSystemService(Context.ROLE_SERVICE) as RoleManager
-            if (manager.isRoleAvailable(RoleManager.ROLE_DIALER) && !manager.isRoleHeld(RoleManager.ROLE_DIALER)) {
-                dialerRoleLauncher.launch(manager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
-            }
-        } else {
-            val telecom = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
-            if (telecom.defaultDialerPackage != packageName) {
-                dialerRoleLauncher.launch(Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
-                    .putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName))
-            }
-        }
-    }
 }
 
 private enum class PhoneTab { KEYPAD, RECENTS, CONTACTS, DISCOVERY }
@@ -683,10 +667,10 @@ private enum class CallFilter(val title: String, val type: Int?) {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers: Set<String>, screeningRoleHeld: Boolean, callReminders: List<CallReminder>, privateContactNotes: Map<Long, String>, callNotes: Map<Long, String>, onExportBackup: (String) -> Unit, onImportBackup: (String) -> Unit, onToggleSpam: (String) -> Unit, onToggleBlocked: (String) -> Unit, onAddBlocked: (String) -> Unit, onRemoveBlocked: (String) -> Unit, onRequestScreeningRole: () -> Unit, onScheduleReminder: (String, String, Long) -> Unit, onCancelReminder: (Long) -> Unit, onSaveContactNote: (Long, String) -> Unit, onSaveCallNote: (Long, String) -> Unit, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onWhatsApp: (String) -> Unit, onTelegram: (String) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
+private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers: Set<String>, screeningRoleHeld: Boolean, callReminders: List<CallReminder>, privateContactNotes: Map<Long, String>, callNotes: Map<Long, String>, onExportBackup: (String) -> Unit, onImportBackup: (String) -> Unit, onToggleSpam: (String) -> Unit, onToggleBlocked: (String) -> Unit, onAddBlocked: (String) -> Unit, onRemoveBlocked: (String) -> Unit, onRequestScreeningRole: () -> Unit, onScheduleReminder: (String, String, Long) -> Unit, onCancelReminder: (Long) -> Unit, onSaveContactNote: (Long, String) -> Unit, onSaveCallNote: (Long, String) -> Unit, onRefresh: () -> Unit, onRequestPermissions: () -> Unit, onDial: (String) -> Unit, onSms: (String) -> Unit, onOpenMessenger: (String, MessengerApp) -> Unit, onToggleFavorite: (Long) -> Unit, onSaveContact: (Long?, String, List<String>, String?, List<String>, String, String, String, String, List<String>) -> Unit, onDeleteContact: (Long) -> Unit, onMergeContacts: (Long, Long) -> Unit) {
     val context = LocalContext.current
     val recordingRevision = CallRecordingManager.revision
-    var tab by remember { mutableStateOf(PhoneTab.KEYPAD) }
+    var tab by remember { mutableStateOf(PhoneTab.RECENTS) }
     var number by remember { mutableStateOf("") }
     var contactQuery by remember { mutableStateOf("") }
     var recentFiltersExpanded by remember { mutableStateOf(false) }
@@ -799,15 +783,10 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                 NavigationBarItem(tab == PhoneTab.RECENTS && selectedContact == null && selectedCall == null,
                     { tab = PhoneTab.RECENTS; selectedContact = null; selectedCall = null },
                     icon = { Icon(Icons.Default.History, null) }, label = { Text(uiText("خانه")) }, colors = navColors)
-                NavigationBarItem(tab == PhoneTab.KEYPAD && selectedContact == null && selectedCall == null,
-                    { tab = PhoneTab.KEYPAD; selectedContact = null; selectedCall = null },
-                    icon = { Icon(Icons.Default.Call, null) }, label = { Text(uiText("شماره‌گیر")) }, colors = navColors)
                 NavigationBarItem(tab == PhoneTab.CONTACTS || selectedContact != null,
                     { tab = PhoneTab.CONTACTS; selectedContact = null; selectedCall = null },
                     icon = { Icon(Icons.Default.Contacts, null) }, label = { Text(uiText("مخاطبین")) }, colors = navColors)
-                NavigationBarItem(tab == PhoneTab.DISCOVERY && selectedContact == null && selectedCall == null,
-                    { tab = PhoneTab.DISCOVERY; selectedContact = null; selectedCall = null },
-                    icon = { Icon(Icons.Default.Search, null) }, label = { Text(uiText("کشف هوشمند")) }, colors = navColors)
+
             }
         }
     ) { padding ->
@@ -885,7 +864,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     contactCalls = data.calls.filter { PhoneNumberMatcher.normalize(it.number) == PhoneNumberMatcher.normalize(currentCall.number) }.sortedByDescending { it.dateMillis },
                     isBlocked = PhoneNumberMatcher.normalize(currentCall.number) in blockedNumbers,
                     isSpam = PhoneNumberMatcher.normalize(currentCall.number) in spamNumbers,
-                    onCall = onDial, onSms = onSms, onWhatsApp = onWhatsApp, onTelegram = onTelegram,
+                    onCall = onDial, onSms = onSms, onOpenMessenger = onOpenMessenger,
                     onEditNote = { noteTarget = PhoneNoteTarget(false, currentCall.id, uiText(currentCall.typeLabel) + " · " + currentCall.dateLabel.toEnglishDigits(), callNotes[currentCall.id].orEmpty()) },
                     onReminder = { reminderTarget = currentCall.number to (currentCall.name ?: currentCall.number) },
                     onToggleBlocked = { onToggleBlocked(currentCall.number) },
@@ -901,8 +880,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     onToggleBlocked = onToggleBlocked,
                     onCall = onDial,
                     onSms = onSms,
-                    onWhatsApp = onWhatsApp,
-                    onTelegram = onTelegram,
+                    onOpenMessenger = onOpenMessenger,
                     privateNote = privateContactNotes[currentContact.id].orEmpty(),
                     callNotes = callNotes,
                     onEditPrivateNote = { noteTarget = PhoneNoteTarget(true, currentContact.id, currentContact.name, privateContactNotes[currentContact.id].orEmpty()) },
@@ -1435,8 +1413,7 @@ private fun ContactDetails(
     onEditCallNote: (RecentCall) -> Unit,
     onCall: (String) -> Unit,
     onSms: (String) -> Unit,
-    onWhatsApp: (String) -> Unit,
-    onTelegram: (String) -> Unit,
+    onOpenMessenger: (String, MessengerApp) -> Unit,
     onToggleFavorite: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -1548,11 +1525,12 @@ private fun ContactDetails(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(uiText("راه‌های ارتباطی"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
             if (contact.numbers.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    DetailAction(uiText("تماس"), "☎", Modifier.weight(1f)) { onCall(selectedNumber) }
-                    DetailAction(uiText("پیامک"), "✉", Modifier.weight(1f)) { onSms(selectedNumber) }
-                    DetailAction(uiText("واتساپ"), "W", Modifier.weight(1f)) { onWhatsApp(selectedNumber) }
-                    DetailAction(uiText("تلگرام"), "➤", Modifier.weight(1f)) { onTelegram(selectedNumber) }
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        DetailAction(uiText("تماس"), "☎", Modifier.weight(1f)) { onCall(selectedNumber) }
+                        DetailAction(uiText("پیامک"), "✉", Modifier.weight(1f)) { onSms(selectedNumber) }
+                    }
+                    MessengerActions(selectedNumber, onOpenMessenger)
                 }
             } else {
                 Text(uiText("برای این مخاطب هنوز شماره‌ای ثبت نشده است."), color = Color(0xFF9CA5B1), fontSize = 12.sp)
@@ -1804,8 +1782,7 @@ private fun CallDetails(
     isSpam: Boolean,
     onCall: (String) -> Unit,
     onSms: (String) -> Unit,
-    onWhatsApp: (String) -> Unit,
-    onTelegram: (String) -> Unit,
+    onOpenMessenger: (String, MessengerApp) -> Unit,
     onEditNote: () -> Unit,
     onReminder: () -> Unit,
     onToggleBlocked: () -> Unit,
@@ -1839,11 +1816,12 @@ private fun CallDetails(
                     color = if (call.type == android.provider.CallLog.Calls.MISSED_TYPE) Color(0xFFD04B4B) else Color(0xFF168653),
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(18.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DetailAction(uiText("تماس"), "☎", Modifier.weight(1f)) { onCall(call.number) }
-                    DetailAction(uiText("پیامک"), "✉", Modifier.weight(1f)) { onSms(call.number) }
-                    DetailAction(uiText("واتساپ"), "W", Modifier.weight(1f)) { onWhatsApp(call.number) }
-                    DetailAction(uiText("تلگرام"), "➤", Modifier.weight(1f)) { onTelegram(call.number) }
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DetailAction(uiText("تماس"), "☎", Modifier.weight(1f)) { onCall(call.number) }
+                        DetailAction(uiText("پیامک"), "✉", Modifier.weight(1f)) { onSms(call.number) }
+                    }
+                    MessengerActions(call.number, onOpenMessenger)
                 }
             }
         }
