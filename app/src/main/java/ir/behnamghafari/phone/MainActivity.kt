@@ -865,7 +865,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     isBlocked = PhoneNumberMatcher.normalize(currentCall.number) in blockedNumbers,
                     isSpam = PhoneNumberMatcher.normalize(currentCall.number) in spamNumbers,
                     onCall = onDial, onSms = onSms, onOpenMessenger = onOpenMessenger,
-                    onEditNote = { noteTarget = PhoneNoteTarget(false, currentCall.id, uiText(currentCall.typeLabel) + " · " + currentCall.dateLabel, callNotes[currentCall.id].orEmpty()) },
+                    onEditNote = { noteTarget = PhoneNoteTarget(false, currentCall.id, uiText(currentCall.typeLabel) + " · " + currentCall.dateLabel.toEnglishDigits(), callNotes[currentCall.id].orEmpty()) },
                     onReminder = { reminderTarget = currentCall.number to (currentCall.name ?: currentCall.number) },
                     onToggleBlocked = { onToggleBlocked(currentCall.number) },
                     onToggleSpam = { onToggleSpam(currentCall.number) }
@@ -884,7 +884,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     privateNote = privateContactNotes[currentContact.id].orEmpty(),
                     callNotes = callNotes,
                     onEditPrivateNote = { noteTarget = PhoneNoteTarget(true, currentContact.id, currentContact.name, privateContactNotes[currentContact.id].orEmpty()) },
-                    onEditCallNote = { call -> noteTarget = PhoneNoteTarget(false, call.id, uiText(call.typeLabel) + " · " + call.dateLabel, callNotes[call.id].orEmpty()) },
+                    onEditCallNote = { call -> noteTarget = PhoneNoteTarget(false, call.id, uiText(call.typeLabel) + " · " + call.dateLabel.toEnglishDigits(), callNotes[call.id].orEmpty()) },
                     onToggleFavorite = {
                         onToggleFavorite(currentContact.id)
                         selectedContact = currentContact.copy(isFavorite = !currentContact.isFavorite)
@@ -1065,7 +1065,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                                 maxLines = 1
                                             )
                                             Text(
-                                                uiText(latest.typeLabel) + "  •  " + latest.dateLabel +
+                                                uiText(latest.typeLabel) + "  •  " + latest.dateLabel.toEnglishDigits() +
                                                     if (calls.size > 1) "  •  " + calls.size + uiText(" تماس") else "",
                                                 color = Color(0xFF9CA5B1), fontSize = 11.sp, maxLines = 1
                                             )
@@ -1110,7 +1110,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                                             Row(Modifier.fillMaxWidth().clickable { selectedCall = old }.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Column(Modifier.weight(1f)) {
                                                     Text(uiText(old.typeLabel), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                                    Text(old.dateLabel, fontSize = 11.sp, color = Color(0xFF9CA5B1))
+                                                    Text(old.dateLabel.toEnglishDigits(), fontSize = 11.sp, color = Color(0xFF9CA5B1))
                                                 }
                                                 TextButton(onClick = { noteTarget = PhoneNoteTarget(false, old.id, old.typeLabel + " · " + old.dateLabel, callNotes[old.id].orEmpty()) }, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) { Text(uiText("یادداشت"), fontSize = 10.sp) }
                                                 IconButton(onClick = { onDial(old.number) }) { Icon(Icons.Default.Call, uiText("تماس مجدد"), tint = Color(0xFF20A66A)) }
@@ -1678,7 +1678,7 @@ private fun ContactDetails(
                                 Spacer(Modifier.width(11.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(uiText(call.typeLabel), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE4E8EE))
-                                    Text(call.dateLabel, fontSize = 11.sp, color = Color(0xFF9CA5B1))
+                                    Text(call.dateLabel.toEnglishDigits(), fontSize = 11.sp, color = Color(0xFF9CA5B1))
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     if (call.durationSeconds > 0) {
@@ -1866,7 +1866,7 @@ private fun CallDetails(
                             Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(uiText(item.typeLabel), color = Color(0xFFE4E8EE), fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                                    Text(item.dateLabel, color = Color(0xFF9CA5B1), fontSize = 11.sp)
+                                    Text(item.dateLabel.toEnglishDigits(), color = Color(0xFF9CA5B1), fontSize = 11.sp)
                                 }
                                 Text(if (item.durationSeconds > 0) formatCallDuration(item.durationSeconds) else "—", color = Color(0xFFB7BEC8), fontSize = 12.sp)
                                 Spacer(Modifier.width(10.dp))
@@ -1902,7 +1902,7 @@ private fun CallDetails(
         Surface(Modifier.fillMaxWidth(), color = Color(0xFF262C33), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(uiText("جزئیات تماس"), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                DetailInfoRow(uiText("زمان تماس"), call.dateLabel)
+                DetailInfoRow(uiText("زمان تماس"), call.dateLabel.toEnglishDigits())
                 DetailInfoRow(uiText("مدت تماس"), if (call.durationSeconds > 0) "${call.durationSeconds / 60}:${(call.durationSeconds % 60).toString().padStart(2, '0')}" else "—")
                 DetailInfoRow(uiText("وضعیت تماس"), status)
             }
