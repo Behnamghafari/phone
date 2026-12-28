@@ -19,6 +19,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
 
 internal enum class MessengerApp(
     val title: String,
@@ -54,25 +59,49 @@ internal fun MessengerActions(number: String, onOpen: (String, MessengerApp) -> 
     ) {
         MessengerApp.entries.forEach { app ->
             val installed = app.isInstalled(context)
-            Column(
-                modifier = Modifier.width(64.dp).clip(RoundedCornerShape(14.dp))
-                    .clickable { onOpen(number, app) }.padding(vertical = 7.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier.size(42.dp).background(
-                        if (installed) app.tint.copy(alpha = 0.18f) else Color(0xFF303740),
-                        CircleShape
-                    ),
-                    contentAlignment = Alignment.Center
+            var showMissingTooltip by remember(app) { mutableStateOf(false) }
+            Box {
+                Column(
+                    modifier = Modifier.width(64.dp).clip(RoundedCornerShape(14.dp))
+                        .clickable {
+                            if (installed) onOpen(number, app) else showMissingTooltip = true
+                        }.padding(vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(app.glyph, color = if (installed) app.tint else Color(0xFF737D89),
-                        fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Box(
+                        modifier = Modifier.size(42.dp).background(
+                            if (installed) app.tint.copy(alpha = 0.18f) else Color(0xFF303740),
+                            CircleShape
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(app.glyph, color = if (installed) app.tint else Color(0xFF737D89),
+                            fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(app.title, color = if (installed) Color(0xFFD8DDE5) else Color(0xFF89929E),
+                        fontSize = 10.sp, maxLines = 1)
+                    if (!installed) Text("نصب نیست", color = Color(0xFF89929E), fontSize = 8.sp)
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(app.title, color = if (installed) Color(0xFFD8DDE5) else Color(0xFF89929E),
-                    fontSize = 10.sp, maxLines = 1)
-                if (!installed) Text("نصب نیست", color = Color(0xFF89929E), fontSize = 8.sp)
+                if (showMissingTooltip) {
+                    Popup(
+                        alignment = Alignment.BottomCenter,
+                        onDismissRequest = { showMissingTooltip = false }
+                    ) {
+                        androidx.compose.material3.Surface(
+                            color = Color(0xFF344151),
+                            shape = RoundedCornerShape(10.dp),
+                            shadowElevation = 8.dp
+                        ) {
+                            Text(
+                                "این برنامه نصب نیست",
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
