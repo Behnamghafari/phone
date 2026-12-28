@@ -3,10 +3,20 @@
     <queries>
         <package android:name="com.whatsapp" />
         <package android:name="org.telegram.messenger" />
+        <package android:name="org.thoughtcrime.securesms" />
+        <package android:name="com.facebook.orca" />
+        <package android:name="com.viber.voip" />
+        <package android:name="com.discord" />
+        <package android:name="jp.naver.line.android" />
+        <package android:name="com.tencent.mm" />
+        <package android:name="com.skype.raider" />
+        <package android:name="com.imo.android" />
         <package android:name="ir.nasim" />
         <package android:name="ir.eitaa.messenger" />
         <package android:name="app.rbmain.a" />
         <package android:name="mobi.mmdt.ottplus" />
+        <package android:name="ir.igap" />
+        <package android:name="ir.gap" />
     </queries>
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
