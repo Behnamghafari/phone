@@ -3,8 +3,6 @@ package ir.behnamghafari.phone
 import android.content.ContentResolver
 import android.provider.CallLog
 import android.provider.ContactsContract
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 data class PhoneContact(
@@ -160,7 +158,7 @@ object PhoneDataReader {
                     else -> "تماس"
                 }
                 val dateMillis = cursor.getLong(4)
-                val dateLabel = SimpleDateFormat("yyyy/MM/dd  HH:mm", Locale.getDefault()).format(Date(dateMillis))
+                val dateLabel = formatJalaliDateTime(dateMillis)
                 val durationSeconds = cursor.getLong(5)
                 result += RecentCall(id, name, number, type, typeLabel, dateMillis, dateLabel, durationSeconds)
             }

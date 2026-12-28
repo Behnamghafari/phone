@@ -1737,7 +1737,7 @@ private fun CallRecordingRow(recording: CallRecording) {
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(java.text.SimpleDateFormat("yyyy/MM/dd  HH:mm", java.util.Locale.getDefault()).format(java.util.Date(recording.createdAt)).toEnglishDigits(),
+            Text(formatJalaliDateTime(recording.createdAt),
                 color = Color(0xFFE4E8EE), fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Text(formatCallDuration(recording.durationMillis / 1000L), color = Color(0xFF9CA5B1), fontSize = 11.sp)
         }
