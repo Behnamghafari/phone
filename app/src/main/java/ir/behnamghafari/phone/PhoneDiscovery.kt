@@ -37,6 +37,7 @@ internal object PhoneDiscoveryQuery {
             }
         }
         .filter(Char::isDigit)
+        .joinToString("")
         .let { digits ->
             when {
                 digits.startsWith("0098") && digits.length == 13 -> "0" + digits.drop(4)
