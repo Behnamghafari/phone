@@ -449,26 +449,66 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun openMessenger(number: String, messenger: MessengerApp) {
-        if (number.isBlank()) return
+        val value = number.trim()
+        if (value.isBlank()) return
         val installed = runCatching { packageManager.getPackageInfo(messenger.packageName, 0) }.isSuccess
         if (!installed) {
             Toast.makeText(this, "${messenger.title}: این برنامه نصب نیست", Toast.LENGTH_SHORT).show()
             return
         }
-        val digits = internationalNumber(number)
+        val digits = internationalNumber(value)
+        val isUsername = value.startsWith("@") || value.any { it.isLetter() }
         val directUri = when (messenger) {
-            MessengerApp.WHATSAPP -> "https://wa.me/$digits"
-            MessengerApp.TELEGRAM -> "tg://resolve?phone=$digits"
-            else -> null
+            MessengerApp.WHATSAPP -> if (!isUsername) "https://wa.me/$digits" else null
+            MessengerApp.TELEGRAM -> if (!isUsername) "tg://resolve?phone=$digits" else "https://t.me/${value.removePrefix("@")}"
+            MessengerApp.EITAA -> if (isUsername) "https://eitaa.com/${value.removePrefix("@")}" else null
+            MessengerApp.BALE -> if (isUsername) "https://ble.ir/${value.removePrefix("@")}" else null
+            MessengerApp.RUBIKA -> if (isUsername) "https://rubika.ir/${value.removePrefix("@")}" else null
+            MessengerApp.SOROUSH -> if (isUsername) "https://splus.ir/${value.removePrefix("@")}" else null
         }
-        val directIntent = directUri?.let { Intent(Intent.ACTION_VIEW, Uri.parse(it)).setPackage(messenger.packageName) }
-        if (directIntent != null && directIntent.resolveActivity(packageManager) != null) {
-            startActivity(directIntent)
+        if (directUri != null) {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(directUri)).setPackage(messenger.packageName)
+            if (intent.resolveActivity(packageManager) != null) {
+                runCatching { startActivity(intent) }.onFailure {
+                    Toast.makeText(this, "بازکردن گفت‌وگو در ${messenger.title} ممکن نشد.", Toast.LENGTH_LONG).show()
+                }
+            } else {
+                Toast.makeText(this, "این نسخه از ${messenger.title} لینک مستقیم چت را نمی‌پذیرد.", Toast.LENGTH_LONG).show()
+            }
             return
         }
-        val launchIntent = packageManager.getLaunchIntentForPackage(messenger.packageName)
-        if (launchIntent != null) startActivity(launchIntent)
-        else Toast.makeText(this, "${messenger.title}: این برنامه نصب نیست", Toast.LENGTH_SHORT).show()
+        if (messenger == MessengerApp.WHATSAPP || messenger == MessengerApp.TELEGRAM) {
+            Toast.makeText(this, "شماره یا شناسه کاربری معتبر وارد کن.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val key = "messenger_username_${messenger.name}_${PhoneNumberMatcher.normalize(value)}"
+        val prefs = getSharedPreferences("phone_local", Context.MODE_PRIVATE)
+        val savedUsername = prefs.getString(key, null)
+        if (!savedUsername.isNullOrBlank()) {
+            openMessenger(savedUsername, messenger)
+            return
+        }
+        val input = android.widget.EditText(this).apply {
+            hint = "شناسه کاربری بدون @"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("شناسه ${messenger.title}")
+            .setMessage("برای ورود مستقیم به چت، شناسه کاربری این مخاطب را وارد کن. این شناسه فقط روی همین گوشی ذخیره می‌شود.")
+            .setView(input)
+            .setNegativeButton("بعداً", null)
+            .setPositiveButton("ذخیره و بازکردن") { _, _ ->
+                val username = input.text.toString().trim().removePrefix("@")
+                if (username.isNotBlank()) {
+                    prefs.edit().putString(key, username).apply()
+                    openMessenger(username, messenger)
+                } else {
+                    Toast.makeText(this, "شناسه کاربری وارد نشده است.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .show()
     }
     private fun requestPhonePermissions() {
         val needed = buildList {
@@ -657,7 +697,7 @@ class MainActivity : ComponentActivity() {
 
 }
 
-private enum class PhoneTab { KEYPAD, RECENTS, CONTACTS, DISCOVERY }
+private enum class PhoneTab { KEYPAD, RECENTS, CONTACTS, MESSENGERS, DISCOVERY }
 private enum class CallFilter(val title: String, val type: Int?) {
     ALL("همه", null),
     MISSED("از دست‌رفته", android.provider.CallLog.Calls.MISSED_TYPE),
@@ -786,6 +826,9 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                 NavigationBarItem(tab == PhoneTab.CONTACTS || selectedContact != null,
                     { tab = PhoneTab.CONTACTS; selectedContact = null; selectedCall = null },
                     icon = { Icon(Icons.Default.Contacts, null) }, label = { Text(uiText("مخاطبین")) }, colors = navColors)
+                NavigationBarItem(tab == PhoneTab.MESSENGERS && selectedContact == null && selectedCall == null,
+                    { tab = PhoneTab.MESSENGERS; selectedContact = null; selectedCall = null },
+                    icon = { Text("✉", fontSize = 18.sp) }, label = { Text("پیام‌رسان‌ها") }, colors = navColors)
 
             }
         }
@@ -807,7 +850,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     )
                     if (selectedContact == null && selectedCall == null) {
                         Text(
-                            if (tab == PhoneTab.KEYPAD) uiText("تماس سریع و آسان") else if (tab == PhoneTab.RECENTS) uiText("تماس‌های اخیر") else if (tab == PhoneTab.DISCOVERY) uiText("جست‌وجوی افراد و کسب‌وکارها") else uiText("دفترچه تلفن"),
+                            if (tab == PhoneTab.KEYPAD) uiText("تماس سریع و آسان") else if (tab == PhoneTab.RECENTS) uiText("تماس‌های اخیر") else if (tab == PhoneTab.DISCOVERY) uiText("جست‌وجوی افراد و کسب‌وکارها") else if (tab == PhoneTab.MESSENGERS) uiText("ارتباط در پیام‌رسان‌ها") else uiText("دفترچه تلفن"),
                             fontSize = 11.sp,
                             color = Color(0xFF9CA5B1)
                         )
@@ -909,6 +952,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     onDelete = { deleteConfirmation = currentContact }
                 )
             } else when (tab) {
+                PhoneTab.MESSENGERS -> MessengerHubScreen(data.contacts, onOpenMessenger)
                 PhoneTab.DISCOVERY -> {
                     PhoneDiscoveryScreen { name, numbers, emails, company, jobTitle, sourceUrl ->
                         onSaveContact(null, name, numbers, null, emails, company, jobTitle, "", "منبع عمومی: " + sourceUrl, listOf("کشف هوشمند"))
