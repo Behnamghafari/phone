@@ -10,14 +10,15 @@ android {
         applicationId = "ir.behnamghafari.phone"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
-        versionName = "1.2.9"
+        versionCode = 31
+        versionName = "1.2.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
