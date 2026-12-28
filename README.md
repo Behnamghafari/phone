@@ -10,7 +10,8 @@ A Persian-first Android companion for recent calls and contact management.
 - Contact and call details provide quick access to installed messaging apps.
 - Installed messaging apps are detected through Android package visibility; unavailable apps are shown as not installed.
 - WhatsApp and Telegram use their phone-based conversation links when the recipient can be resolved by those services.
-- Other messengers are opened when installed. If their public Android integration does not expose a supported phone-to-chat link, the user may need to select the contact inside that messenger.
+- Eitaa, Bale, Rubika, and Soroush Plus open username-based profile/chat links when a username is available. If only a phone number is known, the app asks for that person's messenger username and saves it locally for future direct access.
+- The Messenger tab searches the phone's local contacts by name or number and can open a supplied public username link. It does not claim to search private messenger directories where no supported public interface exists.
 - No message is sent automatically.
 
 ## Android
@@ -22,4 +23,4 @@ A Persian-first Android companion for recent calls and contact management.
 
 ## Build and tests
 
-GitHub Actions runs unit tests, builds the debug APK, and stores it as a workflow artifact. Increment the app version before each validation build.
+GitHub Actions runs unit tests, builds only the signed optimized Release APK, verifies its signature, and stores it as a workflow artifact. Increment the app version before each validation build.
