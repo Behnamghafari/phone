@@ -40,4 +40,16 @@ class PhoneSmokeTest {
         assertEquals(false, ContactSearch.matches(contact, "علی Microsoft"))
     }
 
+    @Test fun searchesContactsByEmailAndCompany() {
+        val contact = PhoneContact(
+            id = 4,
+            name = "مریم احمدی",
+            number = "09120000000",
+            emails = listOf("maryam@example.com"),
+            company = "Example Studio"
+        )
+        assertTrue(ContactSearch.matches(contact, "maryam@example.com"))
+        assertTrue(ContactSearch.matches(contact, "example studio"))
+    }
+
 }

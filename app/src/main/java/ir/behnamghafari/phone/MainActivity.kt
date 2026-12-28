@@ -872,10 +872,26 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                 )
             } else if (selectedContact != null) {
                 val currentContact = selectedContact!!
+                val normalizedContactNumbers = remember(currentContact.id, currentContact.numbers) {
+                    currentContact.numbers.map(PhoneNumberMatcher::normalize).filter(String::isNotBlank).toSet()
+                }
+                val contactCalls = remember(data.calls, normalizedContactNumbers) {
+                    data.calls.filter { PhoneNumberMatcher.normalize(it.number) in normalizedContactNumbers }
+                        .sortedByDescending { it.dateMillis }
+                }
+                val contactRecordings by produceState(
+                    initialValue = emptyList<CallRecording>(),
+                    currentContact.id,
+                    recordingRevision
+                ) {
+                    value = withContext(Dispatchers.IO) {
+                        CallRecordingManager.recordingsFor(context, currentContact.numbers)
+                    }
+                }
                 ContactDetails(
                     contact = currentContact,
-                    calls = data.calls.filter { call -> currentContact.numbers.any { PhoneNumberMatcher.normalize(it) == PhoneNumberMatcher.normalize(call.number) } }.sortedByDescending { it.dateMillis },
-                    recordings = remember(currentContact.id, recordingRevision) { CallRecordingManager.recordingsFor(context, currentContact.numbers) },
+                    calls = contactCalls,
+                    recordings = contactRecordings,
                     blockedNumbers = blockedNumbers,
                     onToggleBlocked = onToggleBlocked,
                     onCall = onDial,
@@ -1128,8 +1144,7 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                     }
                 }
                 PhoneTab.CONTACTS -> {
-                    Surface(color = Color(0xFF262C33), shape = RoundedCornerShape(22.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(uiText("مخاطبین"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE4E8EE))
@@ -1254,7 +1269,6 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                             ContactRow(it, onOpen = { selectedContact = it }, onCall = { onDial(it.number) }, onToggleFavorite = { onToggleFavorite(it.id) })
                         }
                     }
-                }
             }
         }
     }
