@@ -43,20 +43,18 @@ jobs:
             echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
             echo "Release signing key is configured."
           else
-            echo "::warning::Release signing secrets are incomplete; this run will produce an unsigned Release APK."
+            echo "::error::Release signing secrets are required. Refusing to build an unsigned APK."
+            exit 1
           fi
 
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
 
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
 
       - name: Build optimized release APK
         run: gradle --no-daemon assembleRelease
 
       - name: Verify signed release APK
-        if: env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != ''
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
           test -f "$APK"
@@ -65,9 +63,7 @@ jobs:
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: phone-apks-${{ github.run_number }}
-          path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            app/build/outputs/apk/release/*.apk
+          name: phone-release-${{ github.run_number }}
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
