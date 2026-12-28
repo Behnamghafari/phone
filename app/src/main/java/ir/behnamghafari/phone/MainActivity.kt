@@ -464,7 +464,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val digits = internationalNumber(value)
-        val isPhoneNumber = digits.isNotBlank() && digits.all(Char::isDigit)
+        val isPhoneNumber = digits.length >= 7 && digits.all(Char::isDigit)
         val username = value.removePrefix("@").trim()
         val isUsername = value.startsWith("@") ||
             Regex("^[A-Za-z0-9_]{3,}$").matches(value)
