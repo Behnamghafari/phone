@@ -457,7 +457,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val digits = internationalNumber(value)
-        val isUsername = value.startsWith("@") || value.any { it.isLetter() }
+        val isUsername = value.startsWith("@") || Regex("^[A-Za-z0-9_]{3,}$").matches(value)
         val directUri = when (messenger) {
             MessengerApp.WHATSAPP -> if (!isUsername) "https://wa.me/$digits" else null
             MessengerApp.TELEGRAM -> if (!isUsername) "tg://resolve?phone=$digits" else "https://t.me/${value.removePrefix("@")}"
