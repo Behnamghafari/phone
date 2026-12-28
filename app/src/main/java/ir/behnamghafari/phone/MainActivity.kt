@@ -450,7 +450,25 @@ class MainActivity : ComponentActivity() {
     }
     private fun openMessenger(number: String, messenger: MessengerApp) {
         val value = number.trim()
-        if (value.isBlank()) return
+        if (value.isBlank()) {
+            val launchIntent = packageManager.getLaunchIntentForPackage(messenger.packageName)
+            if (launchIntent != null) runCatching { startActivity(launchIntent) }
+            else Toast.makeText(this, "${messenger.title}: این برنامه نصب نیست", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (value.startsWith("__hub_search__:")) {
+            val searchValue = value.removePrefix("__hub_search__:").trim()
+            val launchIntent = packageManager.getLaunchIntentForPackage(messenger.packageName)
+            if (launchIntent == null) {
+                Toast.makeText(this, "${messenger.title}: این برنامه نصب نیست", Toast.LENGTH_SHORT).show()
+                return
+            }
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Messenger search", searchValue))
+            Toast.makeText(this, "عبارت جست‌وجو کپی شد؛ آن را در جست‌وجوی ${messenger.title} جای‌گذاری کن.", Toast.LENGTH_LONG).show()
+            runCatching { startActivity(launchIntent) }
+            return
+        }
         val installed = runCatching { packageManager.getPackageInfo(messenger.packageName, 0) }.isSuccess
         if (!installed) {
             Toast.makeText(this, "${messenger.title}: این برنامه نصب نیست", Toast.LENGTH_SHORT).show()
