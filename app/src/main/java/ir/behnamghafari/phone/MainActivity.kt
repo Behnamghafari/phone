@@ -483,6 +483,7 @@ class MainActivity : ComponentActivity() {
             MessengerApp.BALE -> if (isUsername) "https://ble.ir/${value.removePrefix("@")}" else null
             MessengerApp.RUBIKA -> if (isUsername) "https://rubika.ir/${value.removePrefix("@")}" else null
             MessengerApp.SOROUSH -> if (isUsername) "https://splus.ir/${value.removePrefix("@")}" else null
+            else -> null
         }
         if (directUri != null) {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(directUri)).setPackage(messenger.packageName)
@@ -497,6 +498,21 @@ class MainActivity : ComponentActivity() {
         }
         if (messenger == MessengerApp.WHATSAPP || messenger == MessengerApp.TELEGRAM) {
             Toast.makeText(this, "شماره یا شناسه کاربری معتبر وارد کن.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // Other messengers do not expose a verified public deep link here.
+        // Never recurse with a username when no direct URI exists.
+        val supportsUsernameDeepLink = messenger == MessengerApp.EITAA ||
+            messenger == MessengerApp.BALE ||
+            messenger == MessengerApp.RUBIKA ||
+            messenger == MessengerApp.SOROUSH
+        if (!supportsUsernameDeepLink) {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Messenger contact", value))
+            val launchIntent = packageManager.getLaunchIntentForPackage(messenger.packageName)
+            if (launchIntent != null) runCatching { startActivity(launchIntent) }
+            Toast.makeText(this, "شناسه کپی شد؛ برنامه باز شد. این پیام‌رسان فعلاً لینک مستقیم چت ندارد.", Toast.LENGTH_LONG).show()
             return
         }
 
