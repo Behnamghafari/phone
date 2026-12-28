@@ -879,6 +879,9 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                 NavigationBarItem(tab == PhoneTab.MESSENGERS && selectedContact == null && selectedCall == null,
                     { tab = PhoneTab.MESSENGERS; selectedContact = null; selectedCall = null },
                     icon = { Text("✉", fontSize = 18.sp) }, label = { Text("پیام‌رسان‌ها") }, colors = navColors)
+                NavigationBarItem(tab == PhoneTab.DISCOVERY && selectedContact == null && selectedCall == null,
+                    { tab = PhoneTab.DISCOVERY; selectedContact = null; selectedCall = null },
+                    icon = { Icon(Icons.Default.Search, null) }, label = { Text("کشف هوشمند") }, colors = navColors)
 
             }
         }

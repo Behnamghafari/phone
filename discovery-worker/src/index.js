@@ -22,11 +22,22 @@ export default {
     try {
       const body = await request.json();
       const query = String(body.query || "").trim().slice(0, 400);
-      const kind = body.kind === "businesses" ? "businesses" : "people";
+      const allowedKinds = new Set(["phone", "people", "businesses", "web"]);
+      const kind = allowedKinds.has(body.kind) ? body.kind : "web";
       if (!query) return new Response(JSON.stringify({ error: "عبارت جست‌وجو خالی است." }), { status: 400, headers });
+      const normalizedPhone = query.replace(/[۰-۹٠-٩]/g, digit => {
+        const code = digit.charCodeAt(0);
+        return String(code >= 0x06F0 && code <= 0x06F9 ? code - 0x06F0 : code - 0x0660);
+      }).replace(/\D/g, "");
+      if (kind === "phone" && (normalizedPhone.length < 7 || normalizedPhone.length > 15))
+        return new Response(JSON.stringify({ error: "شماره تلفن معتبر نیست." }), { status: 400, headers });
       const terms = kind === "businesses"
-        ? query + " اطلاعات تماس تلفن موبایل آدرس"
-        : query + " اطلاعات تماس شماره موبایل ایمیل";
+        ? query + " اطلاعات تماس تلفن آدرس وب‌سایت"
+        : kind === "people"
+          ? query + " پروفایل حرفه‌ای اطلاعات تماس عمومی ایمیل شرکت"
+          : kind === "phone"
+            ? '"' + normalizedPhone + '" (شماره تماس OR کسب‌وکار OR مزاحم OR spam OR scam)'
+            : query;
       const target = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(terms);
       const upstream = await fetch(target, {
         headers: {

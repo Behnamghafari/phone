@@ -27,6 +27,27 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+internal object PhoneDiscoveryQuery {
+    fun normalizePhone(value: String): String = value
+        .map { char ->
+            when (char) {
+                in '۰'..'۹' -> '0' + (char - '۰')
+                in '٠'..'٩' -> '0' + (char - '٠')
+                else -> char
+            }
+        }
+        .filter(Char::isDigit)
+        .let { digits ->
+            when {
+                digits.startsWith("0098") && digits.length == 13 -> "0" + digits.drop(4)
+                digits.startsWith("98") && digits.length == 12 -> "0" + digits.drop(2)
+                else -> digits
+            }
+        }
+
+    fun isValidPhone(value: String): Boolean = normalizePhone(value).length in 7..15
+}
+
 internal data class DiscoveryResult(
     val title: String,
     val description: String,
@@ -129,14 +150,26 @@ internal fun PhoneDiscoveryScreen(
                     TextButton(onClick = { endpointDraft = endpoint; showSettings = true }) { Text("تنظیم سرویس") }
                 }
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(kind == "people", { kind = "people" }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("افراد") }
-                    SegmentedButton(kind == "businesses", { kind = "businesses" }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("کسب‌وکارها") }
+                    listOf("phone" to "شماره", "people" to "افراد", "businesses" to "کسب‌وکار", "web" to "وب").forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = kind == option.first,
+                            onClick = { kind = option.first; results = emptyList(); error = null },
+                            shape = SegmentedButtonDefaults.itemShape(index, 4)
+                        ) { Text(option.second, fontSize = 10.sp, maxLines = 1) }
+                    }
                 }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("نام، ایمیل، شماره، شهر، شغل یا شرکت…") },
+                    placeholder = {
+                        Text(when (kind) {
+                            "phone" -> "شماره موبایل یا تلفن…"
+                            "people" -> "نام، نام خانوادگی یا ایمیل حرفه‌ای…"
+                            "businesses" -> "نام کسب‌وکار، حوزه فعالیت یا شهر…"
+                            else -> "هر عبارت یا موضوعی برای جست‌وجو در وب…"
+                        })
+                    },
                     minLines = 2,
                     maxLines = 4
                 )
@@ -144,6 +177,10 @@ internal fun PhoneDiscoveryScreen(
                     onClick = {
                         if (query.isBlank()) {
                             error = "عبارت جست‌وجو را وارد کن."
+                            return@Button
+                        }
+                        if (kind == "phone" && !PhoneDiscoveryQuery.isValidPhone(query)) {
+                            error = "شماره باید بین ۷ تا ۱۵ رقم داشته باشد."
                             return@Button
                         }
                         if (endpoint.isBlank()) {
@@ -157,7 +194,7 @@ internal fun PhoneDiscoveryScreen(
                         scope.launch {
                             try {
                                 results = withContext(Dispatchers.IO) {
-                                    PhoneDiscoveryClient.search(endpoint, query.trim(), kind)
+                                    PhoneDiscoveryClient.search(endpoint, if (kind == "phone") PhoneDiscoveryQuery.normalizePhone(query) else query.trim(), kind)
                                 }
                                 if (results.isEmpty()) error = "نتیجه‌ای از صفحات عمومی وب پیدا نشد."
                             } catch (t: Throwable) {
@@ -177,7 +214,12 @@ internal fun PhoneDiscoveryScreen(
                 }
                 error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp) }
                 Text(
-                    "رایگان و بدون کلید پولی؛ فقط اطلاعات صفحات عمومی بررسی می‌شود. شماره‌های پیدا‌شده تا بررسی منبع، تأییدنشده‌اند.",
+                    when (kind) {
+                        "phone" -> "فقط ردپاهای عمومی شماره، مانند آگهی کسب‌وکار یا گزارش مزاحمت بررسی می‌شود؛ هویت یا اطلاعات خصوصی مالک شماره قابل استخراج نیست."
+                        "people" -> "فقط اطلاعات حرفه‌ای و راه‌های تماسی بررسی می‌شود که خود فرد یا سازمان در صفحات عمومی منتشر کرده باشد."
+                        "businesses" -> "اطلاعات تماس و نشانی‌های عمومی کسب‌وکارها بررسی می‌شود؛ پیش از تماس، منبع را کنترل کن."
+                        else -> "جست‌وجوی آزاد در صفحات عمومی وب؛ نتیجه‌ها را از منبع اصلی بررسی کن."
+                    },
                     color = Color(0xFF9CA5B1),
                     fontSize = 10.sp
                 )
@@ -196,6 +238,7 @@ internal fun PhoneDiscoveryScreen(
                         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(item.title, color = Color(0xFFE4E8EE), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                             if (item.description.isNotBlank()) Text(item.description, color = Color(0xFFB7BEC8), fontSize = 11.sp)
+                            if (kind == "phone") Text("نتیجه عمومی مرتبط با شماره · هویت مالک تأیید نمی‌شود", color = Color(0xFFFFC46B), fontSize = 10.sp)
                             item.phones.forEach { phone ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
@@ -217,7 +260,7 @@ internal fun PhoneDiscoveryScreen(
                                     TextButton(onClick = {
                                         onSavePerson(item.title, item.phones, item.emails, "", "", item.url)
                                     }) { Text("ذخیره مخاطب") }
-                                } else {
+                                } else if (kind == "businesses") {
                                     TextButton(onClick = {
                                         BusinessDirectoryStore.save(context, item)
                                         businesses = BusinessDirectoryStore.read(context)

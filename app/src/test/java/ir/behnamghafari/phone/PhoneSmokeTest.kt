@@ -52,4 +52,19 @@ class PhoneSmokeTest {
         assertTrue(ContactSearch.matches(contact, "example studio"))
     }
 
+
+    @Test fun normalizesPersianAndArabicDigitsForDiscoveryPhoneSearch() {
+        assertEquals("09123456789", PhoneDiscoveryQuery.normalizePhone("۰۹۱۲٣۴۵۶۷۸۹"))
+    }
+
+    @Test fun normalizesIranianInternationalPhoneForDiscovery() {
+        assertEquals("09123456789", PhoneDiscoveryQuery.normalizePhone("+98 912 345 6789"))
+        assertEquals("09123456789", PhoneDiscoveryQuery.normalizePhone("0098-912-345-6789"))
+    }
+
+    @Test fun discoveryPhoneValidationRejectsShortOrOverlongValues() {
+        assertEquals(false, PhoneDiscoveryQuery.isValidPhone("12345"))
+        assertEquals(true, PhoneDiscoveryQuery.isValidPhone("09123456789"))
+        assertEquals(false, PhoneDiscoveryQuery.isValidPhone("1234567890123456"))
+    }
 }
