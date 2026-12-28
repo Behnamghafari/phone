@@ -40,7 +40,7 @@ internal object PhoneDiscoveryQuery {
         .joinToString("")
         .let { digits ->
             when {
-                digits.startsWith("0098") && digits.length == 13 -> "0" + digits.drop(4)
+                digits.startsWith("0098") && digits.length == 14 -> "0" + digits.drop(4)
                 digits.startsWith("98") && digits.length == 12 -> "0" + digits.drop(2)
                 else -> digits
             }

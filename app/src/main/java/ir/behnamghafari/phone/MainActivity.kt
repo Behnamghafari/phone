@@ -1235,11 +1235,6 @@ private fun PhoneHome(data: PhoneData, spamNumbers: Set<String>, blockedNumbers:
                         }
                     }
                 }
-                PhoneTab.DISCOVERY -> {
-                    PhoneDiscoveryScreen { name, numbers, emails, company, jobTitle, sourceUrl ->
-                        onSaveContact(null, name, numbers, null, emails, company, jobTitle, "", "منبع عمومی: " + sourceUrl, listOf("کشف هوشمند"))
-                    }
-                }
                 PhoneTab.CONTACTS -> {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
