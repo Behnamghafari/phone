@@ -451,99 +451,101 @@ class MainActivity : ComponentActivity() {
     private fun openMessenger(number: String, messenger: MessengerApp) {
         val value = number.trim()
         if (value.isBlank()) {
-            val launchIntent = packageManager.getLaunchIntentForPackage(messenger.packageName)
-            if (launchIntent != null) runCatching { startActivity(launchIntent) }
-            else Toast.makeText(this, "${messenger.title}: این برنامه نصب نیست", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "شماره یا شناسه مخاطب را وارد کن.", Toast.LENGTH_SHORT).show()
             return
         }
-        if (value.startsWith("__hub_search__:")) {
-            val searchValue = value.removePrefix("__hub_search__:").trim()
-            val launchIntent = packageManager.getLaunchIntentForPackage(messenger.packageName)
-            if (launchIntent == null) {
-                Toast.makeText(this, "${messenger.title}: این برنامه نصب نیست", Toast.LENGTH_SHORT).show()
-                return
-            }
-            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Messenger search", searchValue))
-            Toast.makeText(this, "عبارت جست‌وجو کپی شد؛ آن را در جست‌وجوی ${messenger.title} جای‌گذاری کن.", Toast.LENGTH_LONG).show()
-            runCatching { startActivity(launchIntent) }
-            return
-        }
-        val installed = runCatching { packageManager.getPackageInfo(messenger.packageName, 0) }.isSuccess
+
+        val installed = runCatching {
+            packageManager.getPackageInfo(messenger.packageName, 0)
+        }.isSuccess
         if (!installed) {
-            Toast.makeText(this, "${messenger.title}: این برنامه نصب نیست", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "${messenger.title}: این برنامه نصب نیست.", Toast.LENGTH_SHORT).show()
             return
         }
+
         val digits = internationalNumber(value)
-        val isUsername = value.startsWith("@") || Regex("^[A-Za-z0-9_]{3,}$").matches(value)
+        val isPhoneNumber = digits.isNotBlank() && digits.all(Char::isDigit)
+        val username = value.removePrefix("@").trim()
+        val isUsername = value.startsWith("@") ||
+            Regex("^[A-Za-z0-9_]{3,}$").matches(value)
+
         val directUri = when (messenger) {
-            MessengerApp.WHATSAPP -> if (!isUsername) "https://wa.me/$digits" else null
-            MessengerApp.TELEGRAM -> if (!isUsername) "tg://resolve?phone=$digits" else "https://t.me/${value.removePrefix("@")}"
-            MessengerApp.EITAA -> if (isUsername) "https://eitaa.com/${value.removePrefix("@")}" else null
-            MessengerApp.BALE -> if (isUsername) "https://ble.ir/${value.removePrefix("@")}" else null
-            MessengerApp.RUBIKA -> if (isUsername) "https://rubika.ir/${value.removePrefix("@")}" else null
-            MessengerApp.SOROUSH -> if (isUsername) "https://splus.ir/${value.removePrefix("@")}" else null
+            MessengerApp.WHATSAPP -> if (isPhoneNumber) "https://wa.me/$digits" else null
+            MessengerApp.TELEGRAM -> when {
+                isPhoneNumber -> "tg://resolve?phone=$digits"
+                isUsername -> "https://t.me/$username"
+                else -> null
+            }
+            MessengerApp.EITAA -> if (isUsername) "https://eitaa.com/$username" else null
+            MessengerApp.BALE -> if (isUsername) "https://ble.ir/$username" else null
+            MessengerApp.RUBIKA -> if (isUsername) "https://rubika.ir/$username" else null
+            MessengerApp.SOROUSH -> if (isUsername) "https://splus.ir/$username" else null
             else -> null
         }
+
         if (directUri != null) {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(directUri)).setPackage(messenger.packageName)
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(directUri))
+                .setPackage(messenger.packageName)
             if (intent.resolveActivity(packageManager) != null) {
                 runCatching { startActivity(intent) }.onFailure {
                     Toast.makeText(this, "بازکردن گفت‌وگو در ${messenger.title} ممکن نشد.", Toast.LENGTH_LONG).show()
                 }
             } else {
-                Toast.makeText(this, "این نسخه از ${messenger.title} لینک مستقیم چت را نمی‌پذیرد.", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this,
+                    "این نسخه از ${messenger.title} این پیوند مستقیم را نمی‌پذیرد.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
             return
         }
-        if (messenger == MessengerApp.WHATSAPP || messenger == MessengerApp.TELEGRAM) {
-            Toast.makeText(this, "شماره یا شناسه کاربری معتبر وارد کن.", Toast.LENGTH_SHORT).show()
-            return
-        }
 
-        // Other messengers do not expose a verified public deep link here.
-        // Never recurse with a username when no direct URI exists.
         val supportsUsernameDeepLink = messenger == MessengerApp.EITAA ||
             messenger == MessengerApp.BALE ||
             messenger == MessengerApp.RUBIKA ||
             messenger == MessengerApp.SOROUSH
-        if (!supportsUsernameDeepLink) {
-            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Messenger contact", value))
-            val launchIntent = packageManager.getLaunchIntentForPackage(messenger.packageName)
-            if (launchIntent != null) runCatching { startActivity(launchIntent) }
-            Toast.makeText(this, "شناسه کپی شد؛ برنامه باز شد. این پیام‌رسان فعلاً لینک مستقیم چت ندارد.", Toast.LENGTH_LONG).show()
+        if (supportsUsernameDeepLink && isPhoneNumber) {
+            val key = "messenger_username_${messenger.name}_${PhoneNumberMatcher.normalize(value)}"
+            val prefs = getSharedPreferences("phone_local", Context.MODE_PRIVATE)
+            val savedUsername = prefs.getString(key, null)
+            if (!savedUsername.isNullOrBlank()) {
+                openMessenger(savedUsername, messenger)
+                return
+            }
+
+            val input = android.widget.EditText(this).apply {
+                hint = "شناسه کاربری بدون @"
+                inputType = android.text.InputType.TYPE_CLASS_TEXT
+                setSingleLine(true)
+            }
+            android.app.AlertDialog.Builder(this)
+                .setTitle("شناسه ${messenger.title}")
+                .setMessage("برای ورود مستقیم به چت، شناسه کاربری این مخاطب را وارد کن. این شناسه فقط روی همین گوشی ذخیره می‌شود.")
+                .setView(input)
+                .setNegativeButton("انصراف", null)
+                .setPositiveButton("ذخیره و بازکردن") { _, _ ->
+                    val enteredUsername = input.text.toString().trim().removePrefix("@")
+                    if (enteredUsername.isNotBlank()) {
+                        prefs.edit().putString(key, enteredUsername).apply()
+                        openMessenger(enteredUsername, messenger)
+                    } else {
+                        Toast.makeText(this, "شناسه کاربری وارد نشده است.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .show()
             return
         }
 
-        val key = "messenger_username_${messenger.name}_${PhoneNumberMatcher.normalize(value)}"
-        val prefs = getSharedPreferences("phone_local", Context.MODE_PRIVATE)
-        val savedUsername = prefs.getString(key, null)
-        if (!savedUsername.isNullOrBlank()) {
-            openMessenger(savedUsername, messenger)
-            return
+        val message = when (messenger) {
+            MessengerApp.WHATSAPP -> "برای واتساپ شماره معتبر با کد کشور وارد کن."
+            MessengerApp.TELEGRAM -> "شماره یا نام کاربری معتبر تلگرام وارد کن."
+            MessengerApp.EITAA, MessengerApp.BALE, MessengerApp.RUBIKA, MessengerApp.SOROUSH ->
+                "برای ورود مستقیم به چت ${messenger.title}، شناسه کاربری لازم است."
+            else -> "این پیام‌رسان فعلاً مسیر رسمی و قابل‌تأیید برای بازکردن مستقیم چت از Phone ارائه نمی‌کند."
         }
-        val input = android.widget.EditText(this).apply {
-            hint = "شناسه کاربری بدون @"
-            inputType = android.text.InputType.TYPE_CLASS_TEXT
-            setSingleLine(true)
-        }
-        android.app.AlertDialog.Builder(this)
-            .setTitle("شناسه ${messenger.title}")
-            .setMessage("برای ورود مستقیم به چت، شناسه کاربری این مخاطب را وارد کن. این شناسه فقط روی همین گوشی ذخیره می‌شود.")
-            .setView(input)
-            .setNegativeButton("بعداً", null)
-            .setPositiveButton("ذخیره و بازکردن") { _, _ ->
-                val username = input.text.toString().trim().removePrefix("@")
-                if (username.isNotBlank()) {
-                    prefs.edit().putString(key, username).apply()
-                    openMessenger(username, messenger)
-                } else {
-                    Toast.makeText(this, "شناسه کاربری وارد نشده است.", Toast.LENGTH_SHORT).show()
-                }
-            }
-            .show()
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
+
     private fun requestPhonePermissions() {
         val needed = buildList {
             if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.READ_CONTACTS)
