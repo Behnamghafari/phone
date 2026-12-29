@@ -5,7 +5,7 @@ function decodeHtml(value = "") {
     .replace(/&gt;/g, ">").replace(/&nbsp;/g, " ");
 }
 function stripTags(value = "") {
-  return decodeHtml(value.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim());
+  return decodeHtml(value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
 }
 function decodeRedirect(href) {
   try {
@@ -17,12 +17,12 @@ function normalizePhone(value) {
   return value.replace(/[۰-۹٠-٩]/g, digit => {
     const code = digit.charCodeAt(0);
     return String(code >= 0x06F0 && code <= 0x06F9 ? code - 0x06F0 : code - 0x0660);
-  }).replace(/\\D/g, "");
+  }).replace(/\D/g, "");
 }
 function enrichResult(title, description, url) {
   const searchable = title + " " + description;
-  const phonePattern = /(?:\\+?98|0098|0)?9[0-9۰-۹٠-٩]{9}|(?:\\+?98|0098|0)?[1-8][0-9۰-۹٠-٩]{8,10}/g;
-  const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi;
+  const phonePattern = /(?:\+?98|0098|0)?9[0-9۰-۹٠-٩]{9}|(?:\+?98|0098|0)?[1-8][0-9۰-۹٠-٩]{8,10}/g;
+  const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
   return {
     title: stripTags(title).slice(0, 240) || "بدون عنوان",
     description: stripTags(description).slice(0, 900),
@@ -42,19 +42,19 @@ async function searchDuckDuckGo(terms) {
   const results = [];
   const blocks = html.split(/<div[^>]+class="[^"]*result[^"]*results_links[^"]*"[^>]*>/i).slice(1);
   for (const block of blocks.slice(0, 12)) {
-    const link = block.match(/<a[^>]+class="[^"]*result__a[^"]*"[^>]+href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/i);
+    const link = block.match(/<a[^>]+class="[^"]*result__a[^"]*"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
     if (!link) continue;
     const url = decodeRedirect(link[1]);
-    if (!/^https?:\\/\\//i.test(url)) continue;
-    const snippet = block.match(/<a[^>]+class="[^"]*result__snippet[^"]*"[^>]*>([\\s\\S]*?)<\\/a>|<td[^>]+class="[^"]*result__snippet[^"]*"[^>]*>([\\s\\S]*?)<\\/td>/i);
+    if (!/^https?:\/\//i.test(url)) continue;
+    const snippet = block.match(/<a[^>]+class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/a>|<td[^>]+class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/td>/i);
     results.push(enrichResult(link[2], snippet?.[1] || snippet?.[2] || "", url));
   }
   if (!results.length) throw new Error("DDG_EMPTY");
   return results;
 }
 function decodeXml(value = "") {
-  return decodeHtml(value.replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1"))
-    .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  return decodeHtml(value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1"))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
 }
 async function searchBingRss(terms) {
@@ -65,15 +65,15 @@ async function searchBingRss(terms) {
   });
   if (!response.ok) throw new Error("BING_HTTP_" + response.status);
   const xml = await response.text();
-  if (!/<rss[\\s>]/i.test(xml)) throw new Error("BING_INVALID_FEED");
+  if (!/<rss[\s>]/i.test(xml)) throw new Error("BING_INVALID_FEED");
   const results = [];
-  for (const match of xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)) {
+  for (const match of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
     const item = match[1];
-    const title = item.match(/<title>([\\s\\S]*?)<\\/title>/i)?.[1] || "";
-    const link = item.match(/<link>([\\s\\S]*?)<\\/link>/i)?.[1] || "";
-    const description = item.match(/<description>([\\s\\S]*?)<\\/description>/i)?.[1] || "";
+    const title = item.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || "";
+    const link = item.match(/<link>([\s\S]*?)<\/link>/i)?.[1] || "";
+    const description = item.match(/<description>([\s\S]*?)<\/description>/i)?.[1] || "";
     const url = decodeXml(link).trim();
-    if (!/^https?:\\/\\//i.test(url)) continue;
+    if (!/^https?:\/\//i.test(url)) continue;
     results.push(enrichResult(decodeXml(title), decodeXml(description), url));
     if (results.length >= 12) break;
   }
