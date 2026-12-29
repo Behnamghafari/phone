@@ -1,7 +1,12 @@
 name: Deploy Cloudflare Discovery Worker
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - feat/smart-dialer-call-history
+    paths:
+      - "discovery-worker/**"
+      - ".github/workflows/cloudflare-worker.yml"
 
 permissions:
   contents: read
