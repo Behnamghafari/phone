@@ -33,7 +33,7 @@ function enrichResult(title, description, url) {
 }
 async function searchDuckDuckGo(terms) {
   const response = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(terms), {
-    headers: { "User-Agent": "Mozilla/5.0 (compatible; PhoneDiscovery/1.1)", "Accept": "text/html,application/xhtml+xml" },
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; PhoneDiscovery/1.2)", "Accept": "text/html,application/xhtml+xml" },
     signal: AbortSignal.timeout(9000)
   });
   if (!response.ok) throw new Error("DDG_HTTP_" + response.status);
@@ -69,12 +69,21 @@ async function searchBingRss(terms) {
   const results = [];
   for (const match of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
     const item = match[1];
-    const title = item.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || "";
-    const link = item.match(/<link>([\s\S]*?)<\/link>/i)?.[1] || "";
-    const description = item.match(/<description>([\s\S]*?)<\/description>/i)?.[1] || "";
-    const url = decodeXml(link).trim();
+    const titleMatch = item.match(/<title>([\s\S]*?)<\/title>/i);
+    const descriptionMatch = item.match(/<description>([\s\S]*?)<\/description>/i);
+    const linkTag = item.match(/<link>([\s\S]*?)<\/link>/i);
+    // Bing RSS commonly places the URL as plain text between </title> and <description>,
+    // rather than wrapping it in a <link> element.
+    const afterTitle = titleMatch ? item.slice(titleMatch.index + titleMatch[0].length) : item;
+    const inlineLink = afterTitle.match(/https?:\/\/[^\s<]+/i);
+    const rawUrl = linkTag?.[1] || inlineLink?.[0] || "";
+    const url = decodeXml(rawUrl).trim().replace(/[)>,"']+$/, "");
     if (!/^https?:\/\//i.test(url)) continue;
-    results.push(enrichResult(decodeXml(title), decodeXml(description), url));
+    results.push(enrichResult(
+      decodeXml(titleMatch?.[1] || ""),
+      decodeXml(descriptionMatch?.[1] || ""),
+      url
+    ));
     if (results.length >= 12) break;
   }
   if (!results.length) throw new Error("BING_EMPTY");
@@ -110,21 +119,30 @@ export default {
             : query;
       let results;
       let provider;
+      let ddgError = null;
+      let bingError = null;
       try {
         results = await searchDuckDuckGo(terms);
         provider = "duckduckgo";
-      } catch {
+      } catch (error) {
+        ddgError = error instanceof Error ? error.message : "DDG_UNKNOWN";
         try {
           results = await searchBingRss(terms);
           provider = "bing-rss";
-        } catch {
+        } catch (fallbackError) {
+          bingError = fallbackError instanceof Error ? fallbackError.message : "BING_UNKNOWN";
           return new Response(JSON.stringify({
             error: "در حال حاضر موتورهای جست‌وجو پاسخ‌گو نیستند. چند دقیقه دیگر دوباره تلاش کن.",
-            code: "SEARCH_PROVIDERS_UNAVAILABLE"
+            code: "SEARCH_PROVIDERS_UNAVAILABLE",
+            providerErrors: { duckduckgo: ddgError, bing: bingError }
           }), { status: 503, headers });
         }
       }
-      return new Response(JSON.stringify({ results, provider }), { headers });
+      return new Response(JSON.stringify({
+        results,
+        provider,
+        ...(ddgError ? { providerErrors: { duckduckgo: ddgError } } : {})
+      }), { headers });
     } catch {
       return new Response(JSON.stringify({ error: "درخواست جست‌وجو نامعتبر بود." }), { status: 400, headers });
     }
