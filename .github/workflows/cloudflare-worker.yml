@@ -1,0 +1,68 @@
+name: Deploy Cloudflare Discovery Worker
+
+on:
+  push:
+    branches:
+      - feat/smart-dialer-call-history
+    paths:
+      - "discovery-worker/**"
+      - ".github/workflows/cloudflare-worker.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy and verify all Phone Discovery modes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploy Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: discovery-worker
+          command: deploy
+
+      - name: Verify all live search modes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test_mode() {
+            local kind="$1"
+            local query="$2"
+            local file status
+            file="$(mktemp)"
+            status="$(curl --silent --show-error --retry 1 --retry-all-errors --retry-delay 2 --max-time 35 \
+              -o "$file" -w "%{http_code}" \
+              -X POST "https://phone-discovery.bhnmghafari.workers.dev/search" \
+              -H "Content-Type: application/json" \
+              --data "$(python3 -c 'import json,sys; print(json.dumps({"kind":sys.argv[1],"query":sys.argv[2]}))' "$kind" "$query")")"
+            echo "MODE=$kind HTTP=$status"
+            cat "$file"
+            echo
+            if [[ "$status" != "200" ]]; then
+              echo "Mode $kind failed"
+              exit 1
+            fi
+            python3 - "$file" "$kind" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as f:
+              payload = json.load(f)
+          results = payload.get("results")
+          if not isinstance(results, list) or not results:
+              print("No results:", payload)
+              raise SystemExit(1)
+          if payload.get("provider") not in {"duckduckgo", "bing-rss"}:
+              print("Unknown provider:", payload)
+              raise SystemExit(1)
+          print(f"PASS {sys.argv[2]}: {len(results)} results via {payload['provider']}; diagnostics={payload.get('providerErrors', {})}")
+          PY
+          }
+          test_mode web "تهران"
+          test_mode phone "09120000000"
+          test_mode people "شرکت نمونه تهران"
+          test_mode businesses "رستوران تهران"

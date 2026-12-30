@@ -25,6 +25,7 @@ data class InCallUiState(
     val canHold: Boolean = false,
     val connectedAt: Long = 0L,
     val ended: Boolean = false,
+    val isSpam: Boolean = false,
     val otherCalls: List<InCallOther> = emptyList()
 )
 
@@ -36,6 +37,7 @@ object InCallController {
     private val calls = mutableListOf<Call>()
     private val callbacks = IdentityHashMap<Call, Call.Callback>()
     private var activeCall: Call? = null
+    private var previousNonSpeakerRoute: Int = CallAudioState.ROUTE_EARPIECE
 
     fun attach(owner: InCallService, call: Call) {
         service = owner
@@ -43,7 +45,14 @@ object InCallController {
             calls.add(call)
             val callback = object : Call.Callback() {
                 override fun onStateChanged(call: Call, state: Int) {
-                    if (state == Call.STATE_RINGING || activeCall == null) activeCall = call
+                    when {
+                        state == Call.STATE_RINGING -> activeCall = call
+                        activeCall === call && (state == Call.STATE_HOLDING || state == Call.STATE_DISCONNECTED) ->
+                            activeCall = chooseNextCall()
+                        activeCall == null -> activeCall = call
+                        activeCall?.state == Call.STATE_HOLDING && state == Call.STATE_ACTIVE ->
+                            activeCall = call
+                    }
                     publish()
                 }
                 override fun onDetailsChanged(call: Call, details: Call.Details) = publish()
@@ -57,6 +66,7 @@ object InCallController {
     }
 
     fun detach(call: Call) {
+        if (activeCall === call && CallRecordingManager.isRecording) service?.let { CallRecordingManager.stop(it) }
         callbacks.remove(call)?.let { call.unregisterCallback(it) }
         calls.remove(call)
         if (activeCall === call) activeCall = chooseNextCall()
@@ -75,10 +85,12 @@ object InCallController {
 
     private fun publish() {
         val call = activeCall ?: return
+        if (call.state == Call.STATE_DISCONNECTED && CallRecordingManager.isRecording) service?.let { CallRecordingManager.stop(it) }
         val details = call.details
         val handle = details.handle?.schemeSpecificPart.orEmpty()
         val name = details.callerDisplayName?.takeIf { it.isNotBlank() } ?: lookupContactName(handle)
         val audio = service?.callAudioState
+        audio?.route?.takeIf { it != CallAudioState.ROUTE_SPEAKER }?.let { previousNonSpeakerRoute = it }
         val others = calls.filter { it !== call }.map {
             val otherNumber = it.details.handle?.schemeSpecificPart.orEmpty()
             InCallOther(it.hashCode(), otherNumber,
@@ -93,18 +105,22 @@ object InCallController {
             canHold = call.details.can(Call.Details.CAPABILITY_HOLD),
             connectedAt = details.connectTimeMillis,
             ended = call.state == Call.STATE_DISCONNECTED,
+            isSpam = SpamNumberStore.read(service ?: return).contains(PhoneNumberMatcher.normalize(handle)),
             otherCalls = others
         )
     }
 
     fun onAudioStateChanged(audio: CallAudioState) {
+        if (audio.route != CallAudioState.ROUTE_SPEAKER) previousNonSpeakerRoute = audio.route
         uiState = uiState.copy(isMuted = audio.isMuted, audioRoute = audio.route)
     }
 
     fun selectCall(key: Int) {
         val target = calls.firstOrNull { it.hashCode() == key } ?: return
         val current = activeCall
-        if (current === target) return
+        if (current !== target && CallRecordingManager.isRecording) service?.let { CallRecordingManager.stop(it) }
+        // Keep the ringing call selected so answer/reject controls remain visible.
+        if (current?.state == Call.STATE_RINGING || current === target) return
         if (current?.state == Call.STATE_ACTIVE && current.details.can(Call.Details.CAPABILITY_HOLD)) {
             runCatching { current.hold() }
         }
@@ -141,8 +157,20 @@ object InCallController {
     }
     fun toggleSpeaker() {
         val owner = service ?: return
+        val available = owner.callAudioState?.supportedRouteMask ?: return
         val speakerOn = uiState.audioRoute == CallAudioState.ROUTE_SPEAKER
-        owner.setAudioRoute(if (speakerOn) CallAudioState.ROUTE_EARPIECE else CallAudioState.ROUTE_SPEAKER)
+        if (!speakerOn && (available and CallAudioState.ROUTE_SPEAKER) != 0) {
+            if (uiState.audioRoute != CallAudioState.ROUTE_SPEAKER) previousNonSpeakerRoute = uiState.audioRoute
+            owner.setAudioRoute(CallAudioState.ROUTE_SPEAKER)
+        } else if (speakerOn) {
+            val fallback = previousNonSpeakerRoute.takeIf { (available and it) != 0 } ?: when {
+                (available and CallAudioState.ROUTE_EARPIECE) != 0 -> CallAudioState.ROUTE_EARPIECE
+                (available and CallAudioState.ROUTE_WIRED_HEADSET) != 0 -> CallAudioState.ROUTE_WIRED_HEADSET
+                (available and CallAudioState.ROUTE_BLUETOOTH) != 0 -> CallAudioState.ROUTE_BLUETOOTH
+                else -> return
+            }
+            owner.setAudioRoute(fallback)
+        }
     }
     fun playDtmf(digit: Char) {
         if (digit in "0123456789*#") activeCall?.playDtmfTone(digit)
