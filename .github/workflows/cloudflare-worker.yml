@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   deploy:
-    name: Deploy and smoke-test Phone Discovery Worker
+    name: Deploy and verify all Phone Discovery modes
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -27,32 +27,42 @@ jobs:
           workingDirectory: discovery-worker
           command: deploy
 
-      - name: Verify live search endpoint
+      - name: Verify all live search modes
         shell: bash
         run: |
           set -euo pipefail
-          response_file="$(mktemp)"
-          status="$(curl --silent --show-error --retry 2 --retry-all-errors --retry-delay 2 --max-time 30 \
-            -o "$response_file" -w "%{http_code}" \
-            -X POST "https://phone-discovery.bhnmghafari.workers.dev/search" \
-            -H "Content-Type: application/json" \
-            --data '{"kind":"web","query":"test"}')"
-          cat "$response_file"
-          echo
-          if [[ "$status" != "200" ]]; then
-            echo "Search endpoint returned HTTP $status"
-            exit 1
-          fi
-          python3 - "$response_file" <<'PY'
+          test_mode() {
+            local kind="$1"
+            local query="$2"
+            local file status
+            file="$(mktemp)"
+            status="$(curl --silent --show-error --retry 1 --retry-all-errors --retry-delay 2 --max-time 35 \
+              -o "$file" -w "%{http_code}" \
+              -X POST "https://phone-discovery.bhnmghafari.workers.dev/search" \
+              -H "Content-Type: application/json" \
+              --data "$(python3 -c 'import json,sys; print(json.dumps({"kind":sys.argv[1],"query":sys.argv[2]}))' "$kind" "$query")")"
+            echo "MODE=$kind HTTP=$status"
+            cat "$file"
+            echo
+            if [[ "$status" != "200" ]]; then
+              echo "Mode $kind failed"
+              exit 1
+            fi
+            python3 - "$file" "$kind" <<'PY'
           import json, sys
-          with open(sys.argv[1], encoding="utf-8") as file:
-              payload = json.load(file)
+          with open(sys.argv[1], encoding="utf-8") as f:
+              payload = json.load(f)
           results = payload.get("results")
           if not isinstance(results, list) or not results:
-              print("Smoke test failed: no search results", payload)
+              print("No results:", payload)
               raise SystemExit(1)
           if payload.get("provider") not in {"duckduckgo", "bing-rss"}:
-              print("Smoke test failed: unknown provider", payload.get("provider"))
+              print("Unknown provider:", payload)
               raise SystemExit(1)
-          print(f"Smoke test passed: {len(results)} results from {payload['provider']}")
+          print(f"PASS {sys.argv[2]}: {len(results)} results via {payload['provider']}; diagnostics={payload.get('providerErrors', {})}")
           PY
+          }
+          test_mode web "تهران"
+          test_mode phone "09120000000"
+          test_mode people "شرکت نمونه تهران"
+          test_mode businesses "رستوران تهران"
